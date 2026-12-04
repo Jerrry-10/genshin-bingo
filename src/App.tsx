@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { BingoBoard } from './components/BingoBoard'
 import { ChallengeManager } from './components/ChallengeManager'
+import { HeaderArt } from './components/HeaderArt'
 import { DEFAULT_CHALLENGES } from './data/challenges'
 import { dealCard, hasCenter } from './lib/card'
 import { newCode } from './lib/rng'
@@ -103,8 +104,12 @@ export default function App() {
   return (
     <div className="app">
       <header className="top">
-        <h1>Teyvat Bingo</h1>
-        <p>Free-to-play challenges for your next session. Tap a square when you finish it.</p>
+        <div className="top-text">
+          <p className="kicker">Wangsheng Funeral Parlor edition</p>
+          <h1>Teyvat Bingo</h1>
+          <p>Free-to-play challenges for your next session. Tap a square when you finish it.</p>
+        </div>
+        <HeaderArt />
       </header>
 
       <main className="layout">
