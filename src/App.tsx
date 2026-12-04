@@ -1,10 +1,16 @@
-import { useEffect, useState } from 'react'
+import {
+  Alert, Box, Button, Checkbox, CssBaseline, FormControlLabel, Paper, Snackbar, Stack, TextField,
+  ToggleButton, ToggleButtonGroup, Typography,
+} from '@mui/material'
+import { ThemeProvider } from '@mui/material/styles'
+import { useEffect, useMemo, useState } from 'react'
 import { BingoBoard } from './components/BingoBoard'
 import { ChallengeManager } from './components/ChallengeManager'
 import { DEFAULT_CHALLENGES } from './data/challenges'
 import { dealCard, hasCenter } from './lib/card'
 import { newCode } from './lib/rng'
 import { load, save } from './lib/storage'
+import { makeTheme, useMode } from './theme'
 import type { Card, Category, Challenge } from './types'
 
 interface Settings {
@@ -38,15 +44,12 @@ export default function App() {
   const [codeInput, setCodeInput] = useState('')
   const [error, setError] = useState('')
   const [toast, setToast] = useState<Toast | null>(null)
+  const mode = useMode()
+  const theme = useMemo(() => makeTheme(mode), [mode])
 
   useEffect(() => save('gb.custom', custom), [custom])
   useEffect(() => save('gb.settings', settings), [settings])
   useEffect(() => save('gb.card', card), [card])
-  useEffect(() => {
-    if (!toast) return
-    const t = setTimeout(() => setToast(null), 6000)
-    return () => clearTimeout(t)
-  }, [toast])
 
   function deal(code: string) {
     const result = dealCard(code, settings.size, settings.freeCenter, settings.includeCustom, poolFor(settings.includeCustom, custom))
@@ -101,88 +104,129 @@ export default function App() {
   const update = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }))
 
   return (
-    <div className="app">
-      <header className="top">
-        <h1>Teyvat Bingo</h1>
-        <p>Free-to-play challenges for your next session. Tap a square when you finish it.</p>
-      </header>
+    <ThemeProvider theme={theme}>
+      <CssBaseline />
+      <Box
+        component="header"
+        sx={{
+          background: `linear-gradient(180deg, ${theme.palette.primary.main}, ${theme.palette.background.default})`,
+          color: '#fff',
+          px: 'max(5vw, 16px)',
+          pt: { xs: 3, sm: 5 },
+          pb: { xs: 8, sm: 12 },
+        }}
+      >
+        <Typography variant="h1">Teyvat Bingo</Typography>
+        <Typography sx={{ mt: 1, opacity: 0.92, maxWidth: '70ch' }}>
+          Free-to-play challenges for your next session. Tap a square when you finish it.
+        </Typography>
+      </Box>
 
-      <main className="layout">
+      <Box
+        component="main"
+        sx={{
+          maxWidth: 1240,
+          mx: 'auto',
+          mt: { xs: -6, sm: -9 },
+          px: 'max(5vw, 16px)',
+          display: 'grid',
+          gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) 300px' },
+          gap: 3,
+          alignItems: 'start',
+        }}
+      >
         <BingoBoard card={card} onToggle={toggle} />
 
-        <aside className="controls" aria-label="Card options">
-          <button className="primary big" onClick={() => deal(newCode())}>
-            Deal a new card
-          </button>
+        <Paper component="aside" aria-label="Card options" sx={{ p: 2.25, borderRadius: '20px', boxShadow: '0 18px 40px -20px rgb(10 30 60 / .45)' }}>
+          <Stack spacing={2}>
+            <Button variant="contained" size="large" onClick={() => deal(newCode())} sx={{ py: 1.5, fontSize: 17 }}>
+              Deal a new card
+            </Button>
 
-          <fieldset className="sizes">
-            <legend>Card size</legend>
-            {SIZES.map((n) => (
-              <label key={n} className={settings.size === n ? 'seg on' : 'seg'}>
-                <input type="radio" name="size" checked={settings.size === n} onChange={() => update({ size: n })} />
-                {n}×{n}
-              </label>
-            ))}
-          </fieldset>
+            <Box>
+              <Typography id="size-label" sx={{ fontWeight: 700, mb: 1 }}>Card size</Typography>
+              <ToggleButtonGroup
+                exclusive
+                fullWidth
+                color="primary"
+                aria-labelledby="size-label"
+                value={settings.size}
+                onChange={(_, v: Card['size'] | null) => v && update({ size: v })}
+              >
+                {SIZES.map((n) => (
+                  <ToggleButton key={n} value={n} sx={{ fontWeight: 700 }}>
+                    {n}×{n}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
+            </Box>
 
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={settings.freeCenter}
-              disabled={!hasCenter(settings.size)}
-              onChange={(e) => update({ freeCenter: e.target.checked })}
-            />
-            Free center square{!hasCenter(settings.size) && ' (odd sizes only)'}
-          </label>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={settings.includeCustom}
-              onChange={(e) => update({ includeCustom: e.target.checked })}
-            />
-            Mix in my challenges ({custom.length})
-          </label>
-          <p className="hint">Options apply to the next card you deal.</p>
-
-          <form className="code-form" onSubmit={loadCode}>
-            <label htmlFor="code">Play a friend's card</label>
-            <div className="row">
-              <input
-                id="code"
-                value={codeInput}
-                placeholder="Card code"
-                autoCapitalize="characters"
-                onChange={(e) => setCodeInput(e.target.value)}
+            <Box>
+              <FormControlLabel
+                control={
+                  <Checkbox
+                    checked={settings.freeCenter}
+                    disabled={!hasCenter(settings.size)}
+                    onChange={(e) => update({ freeCenter: e.target.checked })}
+                  />
+                }
+                label={`Free center square${hasCenter(settings.size) ? '' : ' (odd sizes only)'}`}
               />
-              <button type="submit">Load</button>
-            </div>
-            <p className="hint">Same code, size and options give the same card. Their own challenges only match if you have them too.</p>
-          </form>
-          {error && <p className="warn" role="alert">{error}</p>}
+              <FormControlLabel
+                control={<Checkbox checked={settings.includeCustom} onChange={(e) => update({ includeCustom: e.target.checked })} />}
+                label={`Mix in my challenges (${custom.length})`}
+              />
+              <Typography variant="body2" color="text.secondary">Options apply to the next card you deal.</Typography>
+            </Box>
 
-          <button className="ghost" onClick={clearMarks}>
-            Clear my marks
-          </button>
-        </aside>
-      </main>
+            <Box component="form" onSubmit={loadCode}>
+              <Typography sx={{ fontWeight: 700, mb: 1 }}>Play a friend's card</Typography>
+              <Stack direction="row" spacing={1}>
+                <TextField
+                  size="small"
+                  fullWidth
+                  label="Card code"
+                  value={codeInput}
+                  onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
+                  slotProps={{ htmlInput: { autoCapitalize: 'characters', style: { letterSpacing: '.06em' } } }}
+                />
+                <Button type="submit" variant="contained">Load</Button>
+              </Stack>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                Same code, size and options give the same card. Their own challenges only match if you have them too.
+              </Typography>
+            </Box>
+            {error && <Alert severity="error">{error}</Alert>}
+
+            <Button variant="outlined" onClick={clearMarks}>Clear my marks</Button>
+          </Stack>
+        </Paper>
+      </Box>
 
       <ChallengeManager custom={custom} onAdd={addChallenge} onUpdate={updateChallenge} onDelete={deleteChallenge} />
 
-      <footer className="foot">Fan-made and unofficial. Not affiliated with HoYoverse.</footer>
+      <Typography component="footer" variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 5 }}>
+        Fan-made and unofficial. Not affiliated with HoYoverse.
+      </Typography>
 
-      {toast && (
-        <div className="toast" role="status">
-          <span>{toast.text}</span>
-          <button
+      <Snackbar
+        open={Boolean(toast)}
+        autoHideDuration={6000}
+        onClose={(_, reason) => reason !== 'clickaway' && setToast(null)}
+        message={toast?.text}
+        action={
+          <Button
+            color="warning"
+            size="small"
             onClick={() => {
-              toast.undo()
+              toast?.undo()
               setToast(null)
             }}
           >
             Undo
-          </button>
-        </div>
-      )}
-    </div>
+          </Button>
+        }
+      />
+    </ThemeProvider>
   )
 }

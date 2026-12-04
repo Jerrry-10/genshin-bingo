@@ -1,6 +1,6 @@
 # Teyvat Bingo
 
-A bingo card generator for Genshin Impact challenges you can finish with free, in-game play only (no wishes, top-ups or paid passes). Built with React, TypeScript and Vite.
+A bingo card generator for Genshin Impact challenges you can finish with free, in-game play only (no wishes, top-ups or paid passes). Built with React, TypeScript, Vite and MUI (Material UI).
 
 ## Features
 
@@ -26,5 +26,6 @@ npm run build:single # one self-contained dist-single/index.html
 - `src/lib/rng.ts` – seeded shuffle behind card codes
 - `src/lib/storage.ts` – guarded localStorage helpers
 - `src/components/` – the board and the challenge manager
+- `src/theme.ts` – MUI theme (blue palette, light and dark)
 
 Fan-made and unofficial. Not affiliated with HoYoverse.

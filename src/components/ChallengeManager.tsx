@@ -1,5 +1,10 @@
+import {
+  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, List, ListItem,
+  MenuItem, Paper, Stack, TextField, Typography,
+} from '@mui/material'
 import { useMemo, useState } from 'react'
 import { DEFAULT_CHALLENGES } from '../data/challenges'
+import { CATEGORY_COLORS } from '../theme'
 import { CATEGORIES, type Category, type Challenge } from '../types'
 
 interface Props {
@@ -9,6 +14,10 @@ interface Props {
   onDelete: (id: string) => void
 }
 
+const Dot = ({ category }: { category: Category }) => (
+  <Box component="span" aria-hidden sx={{ width: 10, height: 10, borderRadius: '50%', flex: 'none', bgcolor: CATEGORY_COLORS[category] }} />
+)
+
 export function ChallengeManager({ custom, onAdd, onUpdate, onDelete }: Props) {
   const [text, setText] = useState('')
   const [category, setCategory] = useState<Category>('Explore')
@@ -17,9 +26,7 @@ export function ChallengeManager({ custom, onAdd, onUpdate, onDelete }: Props) {
   const [query, setQuery] = useState('')
 
   const trimmed = text.trim()
-  const duplicate = [...DEFAULT_CHALLENGES, ...custom].some(
-    (c) => c.text.toLowerCase() === trimmed.toLowerCase(),
-  )
+  const duplicate = [...DEFAULT_CHALLENGES, ...custom].some((c) => c.text.toLowerCase() === trimmed.toLowerCase())
 
   const builtIn = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -40,45 +47,50 @@ export function ChallengeManager({ custom, onAdd, onUpdate, onDelete }: Props) {
   }
 
   return (
-    <section className="manager" aria-labelledby="mine-title">
-      <h2 id="mine-title">Your challenges</h2>
-      <p className="hint">
-        Add anything you can finish in game without wishes or spending. They're saved in this browser.
-      </p>
-      <form className="add-form" onSubmit={submit}>
-        <label className="sr" htmlFor="new-text">Challenge</label>
-        <input
-          id="new-text"
-          value={text}
-          maxLength={80}
+    <Box component="section" aria-labelledby="mine-title" sx={{ maxWidth: 1240, mx: 'auto', mt: 4, px: 'max(5vw, 16px)' }}>
+      <Typography id="mine-title" variant="h2">Your challenges</Typography>
+      <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+        Add anything you can finish in game without wishes or spending, and that you can do again even at 100% exploration. They're saved in this browser.
+      </Typography>
+
+      <Box component="form" onSubmit={submit} sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr 1fr', sm: 'minmax(0,1fr) 170px auto' }, gap: 1, mt: 2, maxWidth: 760 }}>
+        <TextField
+          label="Challenge"
           placeholder="e.g. Glide off the top of Liyue Harbor"
+          value={text}
           onChange={(e) => setText(e.target.value)}
+          slotProps={{ htmlInput: { maxLength: 80 }, inputLabel: { shrink: true } }}
+          error={Boolean(duplicate && trimmed)}
+          helperText={duplicate && trimmed ? 'That challenge is already in the list.' : ' '}
+          sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}
         />
-        <label className="sr" htmlFor="new-cat">Category</label>
-        <select id="new-cat" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
+        <TextField select label="Category" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
           {CATEGORIES.map((c) => (
-            <option key={c}>{c}</option>
+            <MenuItem key={c} value={c}>{c}</MenuItem>
           ))}
-        </select>
-        <button type="submit" className="primary" disabled={!trimmed || duplicate}>
+        </TextField>
+        <Button type="submit" variant="contained" size="large" disabled={!trimmed || duplicate} sx={{ height: 56 }}>
           Add
-        </button>
-      </form>
-      {duplicate && trimmed && <p className="warn">That challenge is already in the list.</p>}
+        </Button>
+      </Box>
 
       {custom.length === 0 ? (
-        <p className="empty">No challenges of your own yet. Add one above and it can show up on your next card.</p>
+        <Typography color="text.secondary" sx={{ fontStyle: 'italic', my: 2 }}>
+          No challenges of your own yet. Add one above and it can show up on your next card.
+        </Typography>
       ) : (
-        <ul className="mine">
+        <List sx={{ maxWidth: 760, display: 'grid', gap: 1 }}>
           {custom.map((c) => (
-            <li key={c.id}>
-              <span className={`dot cat-${c.category.toLowerCase()}`} aria-hidden />
+            <Paper key={c.id} component={ListItem} sx={{ gap: 1.5, py: 0.75 }}>
+              <Dot category={c.category} />
               {editing === c.id ? (
-                <input
+                <TextField
                   autoFocus
+                  size="small"
+                  fullWidth
                   aria-label="Edit challenge"
                   value={draft}
-                  maxLength={80}
+                  slotProps={{ htmlInput: { maxLength: 80 } }}
                   onChange={(e) => setDraft(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') saveEdit(c.id)
@@ -87,52 +99,43 @@ export function ChallengeManager({ custom, onAdd, onUpdate, onDelete }: Props) {
                   onBlur={() => saveEdit(c.id)}
                 />
               ) : (
-                <span className="mine-text">{c.text}</span>
+                <Typography sx={{ flex: 1 }}>{c.text}</Typography>
               )}
-              <button
-                className="ghost"
-                onClick={() => {
-                  setEditing(c.id)
-                  setDraft(c.text)
-                }}
-              >
-                Edit
-              </button>
-              <button className="ghost danger" onClick={() => onDelete(c.id)}>
-                Delete
-              </button>
-            </li>
+              <Stack direction="row" spacing={1}>
+                <Button variant="outlined" size="small" onClick={() => { setEditing(c.id); setDraft(c.text) }}>Edit</Button>
+                <Button variant="outlined" color="error" size="small" onClick={() => onDelete(c.id)}>Delete</Button>
+              </Stack>
+            </Paper>
           ))}
-        </ul>
+        </List>
       )}
 
-      <details className="builtin">
-        <summary>Built-in challenges ({DEFAULT_CHALLENGES.length})</summary>
-        <input
-          type="search"
-          aria-label="Search built-in challenges"
-          placeholder="Search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        {CATEGORIES.map((cat) => {
-          const items = builtIn.filter((c) => c.category === cat)
-          if (!items.length) return null
-          return (
-            <div key={cat}>
-              <h3>
-                <span className={`dot cat-${cat.toLowerCase()}`} aria-hidden /> {cat}
-              </h3>
-              <ul>
-                {items.map((c) => (
-                  <li key={c.id}>{c.text}</li>
-                ))}
-              </ul>
-            </div>
-          )
-        })}
-        {builtIn.length === 0 && <p className="empty">Nothing matches that search.</p>}
-      </details>
-    </section>
+      <Accordion disableGutters sx={{ mt: 2, borderRadius: '14px', '&::before': { display: 'none' } }}>
+        <AccordionSummary expandIcon={<span aria-hidden>▾</span>}>
+          <Typography sx={{ fontWeight: 700 }}>Built-in challenges ({DEFAULT_CHALLENGES.length})</Typography>
+        </AccordionSummary>
+        <AccordionDetails>
+          <TextField type="search" size="small" label="Search" value={query} onChange={(e) => setQuery(e.target.value)} sx={{ mb: 1, width: '100%', maxWidth: 360 }} />
+          {CATEGORIES.map((cat) => {
+            const items = builtIn.filter((c) => c.category === cat)
+            if (!items.length) return null
+            return (
+              <Box key={cat} sx={{ mt: 2 }}>
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                  <Dot category={cat} />
+                  <Typography sx={{ fontWeight: 700 }}>{cat}</Typography>
+                </Stack>
+                <Box component="ul" sx={{ m: 0, pl: 2.5, columns: '2 260px', color: 'text.secondary' }}>
+                  {items.map((c) => (
+                    <li key={c.id}>{c.text}</li>
+                  ))}
+                </Box>
+              </Box>
+            )
+          })}
+          {builtIn.length === 0 && <Alert severity="info">Nothing matches that search.</Alert>}
+        </AccordionDetails>
+      </Accordion>
+    </Box>
   )
 }
