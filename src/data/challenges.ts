@@ -82,13 +82,11 @@ const raw: Record<Category, string[]> = {
     'Craft a material at an Alchemy bench',
     'Forge something at a blacksmith',
     'Talk to Katheryne at a Guild',
-    'Offer Oculi to a Statue of The Seven',
     'Take a picture in Photo Mode',
     'Change the time of day',
     'Place a furnishing in your Serenitea Pot',
     'Play a Genius Invokation TCG match',
     'Win a Genius Invokation TCG match',
-    'Read a book you found in the world',
   ],
 }
 
