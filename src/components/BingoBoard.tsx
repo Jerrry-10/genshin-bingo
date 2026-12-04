@@ -4,12 +4,21 @@ import { completedLines } from '../lib/card'
 import { CATEGORY_COLORS } from '../theme'
 import type { Card } from '../types'
 
+export interface Rival {
+  id: string
+  label: string
+  color: string
+  marked: boolean[]
+}
+
 interface Props {
   card: Card
   onToggle: (index: number) => void
+  /** Other players in a multiplayer game; their marks show as small dots. */
+  rivals?: Rival[]
 }
 
-export function BingoBoard({ card, onToggle }: Props) {
+export function BingoBoard({ card, onToggle, rivals = [] }: Props) {
   const lines = completedLines(card.size, card.marked)
   const inLine = new Set(lines.flat())
   const done = card.marked.filter(Boolean).length
@@ -75,6 +84,20 @@ export function BingoBoard({ card, onToggle }: Props) {
               >
                 {cell.text}
               </Typography>
+              {rivals.some((r) => r.marked[i]) && !free && (
+                <Stack direction="row" spacing={0.25} sx={{ position: 'absolute', left: 5, bottom: 4 }}>
+                  {rivals
+                    .filter((r) => r.marked[i])
+                    .map((r) => (
+                      <Box
+                        key={r.id}
+                        component="span"
+                        title={`${r.label} finished this`}
+                        sx={{ width: { xs: 9, sm: 12 }, height: { xs: 9, sm: 12 }, borderRadius: '50%', bgcolor: r.color, border: '2px solid #fff' }}
+                      />
+                    ))}
+                </Stack>
+              )}
               {marked && (
                 <Box component="span" aria-hidden sx={{ position: 'absolute', right: 6, bottom: 2, opacity: 0.6, fontSize: { xs: 14, sm: 20 } }}>
                   ✓

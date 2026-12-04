@@ -9,6 +9,7 @@ A bingo card generator for Genshin Impact challenges you can finish with free, i
 - Add, edit and delete your own challenges and mix them into new cards.
 - Every card has a code. The same code, size and options deal the same card, so friends can race on one card.
 - Your challenges, settings and current card are saved in the browser (localStorage). No accounts.
+- Multiplayer: start a game to get a game code, and a friend joins with it. You share one card, each player's marks sync live (friends' marks show as coloured dots), and the scoreboard shows who got bingo first. "New card for everyone" starts a fresh round.
 
 ## Run it
 
@@ -26,6 +27,8 @@ npm run build:single # one self-contained dist-single/index.html
 - `src/lib/rng.ts` – seeded shuffle behind card codes
 - `src/lib/storage.ts` – guarded localStorage helpers
 - `src/components/` – the board and the challenge manager
+- `src/lib/cloud.ts`, `src/lib/useGame.ts` – multiplayer sync. Today it uses the realtime store of the hosted Claude artifact page (`window.claude`); in local dev multiplayer shows as unavailable. To self-host, implement the small `CloudDB`/`CloudUser` interfaces in `cloud.ts` over Firebase, Supabase or similar.
+- `src/components/GamePanel.tsx` – start/join a game, scoreboard
 - `src/theme.ts` – MUI theme (blue palette, light and dark)
 
 Fan-made and unofficial. Not affiliated with HoYoverse.

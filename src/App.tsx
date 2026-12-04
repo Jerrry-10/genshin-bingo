@@ -1,10 +1,12 @@
 import {
-  Alert, Box, Button, Checkbox, CssBaseline, FormControlLabel, Paper, Snackbar, Stack, TextField,
+  Alert, Box, Button, Checkbox, CssBaseline, Divider, FormControlLabel, LinearProgress, Paper, Snackbar, Stack, TextField,
   ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import { ThemeProvider } from '@mui/material/styles'
 import { useEffect, useMemo, useState } from 'react'
-import { BingoBoard } from './components/BingoBoard'
+import { BingoBoard, type Rival } from './components/BingoBoard'
+import { GamePanel, Lobby } from './components/GamePanel'
+import { useGame } from './lib/useGame'
 import { ChallengeManager } from './components/ChallengeManager'
 import { DEFAULT_CHALLENGES } from './data/challenges'
 import { dealCard, hasCenter } from './lib/card'
@@ -50,6 +52,41 @@ export default function App() {
   useEffect(() => save('gb.custom', custom), [custom])
   useEffect(() => save('gb.settings', settings), [settings])
   useEffect(() => save('gb.card', card), [card])
+
+  const [room, setRoom] = useState<string | null>(() => load('gb.room', null))
+  useEffect(() => save('gb.room', room), [room])
+  const game = useGame(room)
+  const playing = Boolean(room && game.available !== false)
+
+  const shown: Card | null = playing
+    ? game.card && { code: game.card.code, size: game.card.size, freeCenter: game.card.freeCenter, includeCustom: false, cells: game.card.cells, marked: game.myMarks }
+    : card
+  const rivals: Rival[] = playing
+    ? game.players
+        .filter((p) => p.id !== game.uid)
+        .map((p) => ({ id: p.id, label: p.profile?.name || 'Your friend', color: p.profile?.color || '#e0603a', marked: p.marked }))
+    : []
+
+  async function startGame() {
+    const code = newCode()
+    await game.create(code, { code: card.code, size: card.size, freeCenter: card.freeCenter, cells: card.cells })
+    setRoom(code)
+  }
+
+  async function joinGame(code: string) {
+    const ok = await game.join(code)
+    if (!ok) throw new Error('No game with that code. Check it with your friend.')
+    setRoom(code)
+  }
+
+  async function newRound() {
+    const result = dealCard(newCode(), settings.size, settings.freeCenter, settings.includeCustom, poolFor(settings.includeCustom, custom))
+    if ('error' in result) {
+      setError(result.error)
+      return
+    }
+    await game.newRound({ code: result.code, size: result.size, freeCenter: result.freeCenter, cells: result.cells })
+  }
 
   function deal(code: string) {
     const result = dealCard(code, settings.size, settings.freeCenter, settings.includeCustom, poolFor(settings.includeCustom, custom))
@@ -135,14 +172,37 @@ export default function App() {
           alignItems: 'start',
         }}
       >
-        <BingoBoard card={card} onToggle={toggle} />
+        {shown ? (
+          <BingoBoard card={shown} onToggle={playing ? game.toggle : toggle} rivals={rivals} />
+        ) : (
+          <Paper sx={{ p: 4, borderRadius: '20px', textAlign: 'center' }}>
+            <Typography sx={{ mb: 2 }}>Loading game {room}…</Typography>
+            <LinearProgress />
+          </Paper>
+        )}
 
         <Paper component="aside" aria-label="Card options" sx={{ p: 2.25, borderRadius: '20px', boxShadow: '0 18px 40px -20px rgb(10 30 60 / .45)' }}>
           <Stack spacing={2}>
+            {playing && room ? (
+              <GamePanel
+                room={room}
+                uid={game.uid}
+                status={game.status}
+                error={game.error}
+                card={game.card}
+                players={game.players}
+                winnerId={game.winnerId}
+                onNewRound={newRound}
+                onLeave={() => setRoom(null)}
+              />
+            ) : (
+              <>
             <Button variant="contained" size="large" onClick={() => deal(newCode())} sx={{ py: 1.5, fontSize: 17 }}>
               Deal a new card
             </Button>
 
+              </>
+            )}
             <Box>
               <Typography id="size-label" sx={{ fontWeight: 700, mb: 1 }}>Card size</Typography>
               <ToggleButtonGroup
@@ -179,6 +239,8 @@ export default function App() {
               <Typography variant="body2" color="text.secondary">Options apply to the next card you deal.</Typography>
             </Box>
 
+            {!playing && (
+              <>
             <Box component="form" onSubmit={loadCode}>
               <Typography sx={{ fontWeight: 700, mb: 1 }}>Play a friend's card</Typography>
               <Stack direction="row" spacing={1}>
@@ -199,6 +261,10 @@ export default function App() {
             {error && <Alert severity="error">{error}</Alert>}
 
             <Button variant="outlined" onClick={clearMarks}>Clear my marks</Button>
+                <Divider />
+                <Lobby available={game.available} onCreate={startGame} onJoin={joinGame} />
+              </>
+            )}
           </Stack>
         </Paper>
       </Box>
