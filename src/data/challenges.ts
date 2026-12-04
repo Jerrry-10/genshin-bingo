@@ -16,7 +16,6 @@ const raw: Record<Category, string[]> = {
     'Open 5 Common Chests',
     'Find an Oculus of any element',
     'Lead a Seelie back to its court',
-    'Finish a time trial challenge',
     'Solve an elemental monument puzzle',
     'Light every torch in a torch puzzle',
     'Open a Shrine of Depths',
@@ -99,7 +98,6 @@ const raw: Record<Category, string[]> = {
     'Play a Genius Invokation TCG match',
     'Win a Genius Invokation TCG match',
     'Read a book you found in the world',
-    'Finish a World Quest',
   ],
 }
 
