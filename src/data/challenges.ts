@@ -114,6 +114,6 @@ export const DEFAULT_CHALLENGES: Challenge[] = Object.entries(raw).flatMap(
 
 export const FREE_SPACE: Challenge = {
   id: 'free',
-  text: 'Free: visit Wangsheng Funeral Parlor',
+  text: 'Free: visit a Statue of The Seven',
   category: 'Explore',
 }

@@ -1,29 +1,28 @@
 /*
-VOICE: mischievous but tidy, like a funeral parlor director who loves a good prank.
-IDEA: Hu Tao's world: a Liyue parlor's lacquered board under plum blossoms, with a little ghost keeping score.
-PICTURE: the bingo card itself, large, under a maroon header with a plum branch, ghost and Pyro flame.
-COLOUR and TYPE: maroon and near-black lacquer, crimson for done, plum-blossom pink, gold for bingo lines; Zen Antique + Nunito Sans.
+VOICE: playful adventurer's notebook, quick to read mid-session.
+IDEA: an Adventurers' Guild commission board pinned under a Mondstadt sky.
+PICTURE: the bingo card itself, large, at the top.
+COLOUR and TYPE: sky blue ground, white tiles, anemo teal for done, geo gold for bingo lines; Signika + Nunito Sans.
 LAYOUT: card left, options rail right; stacks to title, card, options under 820px.
 */
 :root {
   color-scheme: light dark;
-  --bg: light-dark(#f5e8e3, #170a0c);
-  --sky: light-dark(#8e2328, #b3312d);
-  --tile: light-dark(#fffaf7, #26100f);
-  --ink: light-dark(#2b1013, #f6e6df);
-  --muted: light-dark(#76494b, #c9a6a2);
-  --line: light-dark(#e3c6bf, #4a2326);
-  --cellbg: light-dark(#fbf1ed, #1d0c0d);
-  --done: light-dark(#b8322e, #a92a27);
-  --done-ink: #fff4ee;
-  --gold: #d9a441;
-  --warn: light-dark(#a1201a, #ff8f86);
-  --explore: light-dark(#2f8a7c, #5cc2b0);
-  --gather: light-dark(#5f8a2f, #9ac867);
-  --combat: light-dark(#d2482a, #ff7a52);
-  --reactions: light-dark(#8e48bd, #c48ef0);
-  --daily: light-dark(#a87412, #e9b552);
-  --r: 12px;
+  --bg: light-dark(#e6f0fa, #0e1726);
+  --sky: light-dark(#3b7dd8, #24508f);
+  --tile: light-dark(#ffffff, #18243a);
+  --ink: light-dark(#13243a, #e8eef8);
+  --muted: light-dark(#4b5d75, #a9b6c9);
+  --line: light-dark(#c9d8ea, #2c3b56);
+  --done: light-dark(#2bb39a, #239c86);
+  --done-ink: #fff;
+  --gold: #e8b23a;
+  --warn: light-dark(#b3261e, #ff8a80);
+  --explore: #2bb39a;
+  --gather: #6aa83f;
+  --combat: #e0603a;
+  --reactions: #9a62d8;
+  --daily: #d39a1c;
+  --r: 14px;
 }
 :root[data-theme='light'] { color-scheme: light; }
 :root[data-theme='dark'] { color-scheme: dark; }
@@ -35,39 +34,21 @@ body {
   font: 16px/1.55 'Nunito Sans', system-ui, sans-serif;
   overflow-x: clip;
 }
-h1, h2, h3, .code, .bingo-count, .primary, .seg, legend { font-family: 'Zen Antique', 'Nunito Sans', system-ui, sans-serif; }
+h1, h2, h3, .code, .bingo-count, .primary { font-family: 'Signika', 'Nunito Sans', system-ui, sans-serif; }
 button, input, select { font: inherit; font-size: 16px; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .top {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  background:
-    radial-gradient(circle at 85% 120%, rgb(255 120 60 / 0.35), transparent 45%),
-    linear-gradient(160deg, #2a0a0e, #6e1a1f 55%, #9c2c28);
-  color: #fbe9e0;
+  background: linear-gradient(180deg, var(--sky), color-mix(in srgb, var(--sky) 70%, var(--bg)));
+  color: #fff;
   padding: clamp(24px, 4vw, 44px) max(5vw, 16px) clamp(64px, 8vw, 96px);
 }
-.top-text { position: relative; z-index: 1; }
-.kicker { margin: 0 0 6px !important; color: var(--gold); font-weight: 700; font-size: 15px; }
-.header-art { flex: none; width: clamp(150px, 30vw, 330px); height: auto; margin: -10px -10px clamp(-60px, -6vw, -30px) 0; }
-.flame { transform-origin: 250px 200px; animation: flicker 2.4s ease-in-out infinite; }
-.ghost { animation: bob 3.2s ease-in-out infinite; }
-@keyframes flicker { 50% { transform: scale(1.06, 0.94); } }
-@keyframes bob { 50% { transform: translateY(-6px); } }
-@media (max-width: 600px) { .header-art { position: absolute; right: -24px; top: 6px; width: 150px; opacity: 0.55; } }
 .top h1 { margin: 0; font-size: clamp(34px, 6vw, 52px); line-height: 1.05; text-wrap: balance; }
 .top p { margin: 8px 0 0; max-width: 60ch; opacity: 0.92; }
 
 .layout {
-  position: relative;
-  z-index: 2;
   max-width: 1240px;
   margin: calc(-1 * clamp(44px, 6vw, 72px)) auto 0;
   padding: 0 max(5vw, 16px);
@@ -82,7 +63,7 @@ button { cursor: pointer; }
   background: var(--tile);
   border-radius: calc(var(--r) + 6px);
   padding: clamp(10px, 2vw, 18px);
-  box-shadow: 0 18px 40px -20px rgb(60 10 14 / 0.55);
+  box-shadow: 0 18px 40px -20px rgb(10 30 60 / 0.45);
 }
 .board-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; padding: 2px 4px 12px; color: var(--muted); font-size: 14px; }
 .board-meta .code { color: var(--ink); letter-spacing: 0.06em; font-size: 17px; }
@@ -100,7 +81,7 @@ button { cursor: pointer; }
   padding: clamp(4px, 1vw, 10px);
   border: 2px solid var(--line);
   border-radius: var(--r);
-  background: var(--cellbg);
+  background: var(--bg);
   text-align: center;
   overflow: hidden;
   transition: transform 0.15s;
@@ -118,12 +99,12 @@ button { cursor: pointer; }
 .cell.marked { background: var(--done); border-color: var(--done); color: var(--done-ink); }
 .cell.marked .cell-cat { color: rgb(255 255 255 / 0.85); }
 .cell.marked::after {
-  content: '\273F';
+  content: '\2713';
   position: absolute; right: 6px; bottom: 2px;
   font-size: clamp(14px, 2vw, 22px); opacity: 0.6;
 }
 .cell.in-line { border-color: var(--gold); box-shadow: inset 0 0 0 2px var(--gold); }
-.cell.free { background: linear-gradient(160deg, #3a0f14, #7a1c22); border-color: var(--gold); color: #fbe9e0; }
+.cell.free { background: var(--sky); border-color: var(--sky); color: #fff; }
 .cell.free .cell-cat { color: rgb(255 255 255 / 0.85); }
 @media (max-width: 600px) { .cell-cat { display: none; } .cell { min-height: 72px; padding: 8px 3px 4px; border-radius: 9px; } .cell-text { font-size: 11px; line-height: 1.2; } .board { gap: 4px; } .board-wrap { padding: 8px; } }
 
@@ -133,7 +114,7 @@ button { cursor: pointer; }
   padding: 18px;
   display: grid;
   gap: 14px;
-  box-shadow: 0 18px 40px -20px rgb(60 10 14 / 0.55);
+  box-shadow: 0 18px 40px -20px rgb(10 30 60 / 0.45);
 }
 .primary, button[type='submit'] {
   background: var(--sky); color: #fff; border: 0; border-radius: 10px; padding: 10px 16px; min-height: 44px; font-weight: 600;
@@ -189,4 +170,4 @@ input:not([type]), input[type='search'], select {
 }
 .toast button { flex: none; background: none; border: 1.5px solid currentColor; border-radius: 8px; min-height: 40px; padding: 0 12px; color: inherit; font-weight: 700; }
 
-@media (prefers-reduced-motion: reduce) { .flame, .ghost { animation: none; } .cell { transition: none; } .cell:hover { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .cell { transition: none; } .cell:hover { transform: none; } }
