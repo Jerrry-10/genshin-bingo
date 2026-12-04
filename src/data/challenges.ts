@@ -11,8 +11,6 @@ const raw: Record<Category, string[]> = {
     'Catch a Dendro crystalfly',
     'Catch a Hydro crystalfly',
     'Catch a Pyro crystalfly',
-    'Open a Precious Chest',
-    'Open 5 Common Chests',
     'Glide for 30 seconds without landing',
     'Ride a wind current upward',
     'Reach the summit of Dragonspine',
