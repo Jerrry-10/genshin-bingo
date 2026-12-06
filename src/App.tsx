@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { BingoBoard, type Rival } from './components/BingoBoard'
 import { GamePanel, Lobby } from './components/GamePanel'
 import { useGame } from './lib/useGame'
-import { ChallengeManager } from './components/ChallengeManager'
+import { ChallengeManager, type BuiltInChallenge } from './components/ChallengeManager'
 import { DEFAULT_CHALLENGES } from './data/challenges'
 import { dealCard, hasCenter } from './lib/card'
 import { newCode } from './lib/rng'
@@ -28,8 +28,20 @@ interface Toast {
 
 const SIZES: Card['size'][] = [3, 4, 5]
 
-function poolFor(includeCustom: boolean, custom: Challenge[]) {
-  return includeCustom ? [...DEFAULT_CHALLENGES, ...custom] : DEFAULT_CHALLENGES
+type Edits = Record<string, string>
+
+/** Built-in challenges after the player's own edits and removals. */
+function effectiveBuiltIns(edits: Edits, hidden: string[]): BuiltInChallenge[] {
+  return DEFAULT_CHALLENGES.filter((c) => !hidden.includes(c.id)).map((c) => ({
+    ...c,
+    text: edits[c.id] ?? c.text,
+    edited: c.id in edits,
+  }))
+}
+
+function poolFor(includeCustom: boolean, custom: Challenge[], builtIns: Challenge[]) {
+  const base = builtIns.map(({ id, text, category }) => ({ id, text, category }))
+  return includeCustom ? [...base, ...custom] : base
 }
 
 export default function App() {
@@ -37,11 +49,15 @@ export default function App() {
   const [settings, setSettings] = useState<Settings>(() =>
     load('gb.settings', { size: 5, freeCenter: true, includeCustom: true }),
   )
+  const [edits, setEdits] = useState<Edits>(() => load('gb.builtinEdits', {}))
+  const [hidden, setHidden] = useState<string[]>(() => load('gb.hidden', []))
+  const builtIns = useMemo(() => effectiveBuiltIns(edits, hidden), [edits, hidden])
+  const removedBuiltIns = DEFAULT_CHALLENGES.filter((c) => hidden.includes(c.id)).map((c) => ({ ...c, text: edits[c.id] ?? c.text }))
   const [card, setCard] = useState<Card>(() => {
     const saved = load<Card | null>('gb.card', null)
     if (saved) return saved
     const s = load('gb.settings', { size: 5 as Card['size'], freeCenter: true, includeCustom: true })
-    return dealCard(newCode(), s.size, s.freeCenter, s.includeCustom, poolFor(s.includeCustom, load('gb.custom', []))) as Card
+    return dealCard(newCode(), s.size, s.freeCenter, s.includeCustom, poolFor(s.includeCustom, load('gb.custom', []), effectiveBuiltIns(load('gb.builtinEdits', {}), load('gb.hidden', [])))) as Card
   })
   const [codeInput, setCodeInput] = useState('')
   const [error, setError] = useState('')
@@ -52,6 +68,8 @@ export default function App() {
   useEffect(() => save('gb.custom', custom), [custom])
   useEffect(() => save('gb.settings', settings), [settings])
   useEffect(() => save('gb.card', card), [card])
+  useEffect(() => save('gb.builtinEdits', edits), [edits])
+  useEffect(() => save('gb.hidden', hidden), [hidden])
 
   const [room, setRoom] = useState<string | null>(() => load('gb.room', null))
   useEffect(() => save('gb.room', room), [room])
@@ -80,7 +98,7 @@ export default function App() {
   }
 
   async function newRound() {
-    const result = dealCard(newCode(), settings.size, settings.freeCenter, settings.includeCustom, poolFor(settings.includeCustom, custom))
+    const result = dealCard(newCode(), settings.size, settings.freeCenter, settings.includeCustom, poolFor(settings.includeCustom, custom, builtIns))
     if ('error' in result) {
       setError(result.error)
       return
@@ -89,7 +107,7 @@ export default function App() {
   }
 
   function deal(code: string) {
-    const result = dealCard(code, settings.size, settings.freeCenter, settings.includeCustom, poolFor(settings.includeCustom, custom))
+    const result = dealCard(code, settings.size, settings.freeCenter, settings.includeCustom, poolFor(settings.includeCustom, custom, builtIns))
     if ('error' in result) {
       setError(result.error)
       return
@@ -136,6 +154,32 @@ export default function App() {
     const removed = custom.find((c) => c.id === id)
     setCustom((list) => list.filter((c) => c.id !== id))
     setToast({ text: `Deleted “${removed?.text ?? ''}”.`, undo: () => setCustom(previous) })
+  }
+
+  function editBuiltIn(id: string, text: string) {
+    const original = DEFAULT_CHALLENGES.find((c) => c.id === id)?.text
+    setEdits(({ [id]: _old, ...rest }) => (text === original ? rest : { ...rest, [id]: text }))
+  }
+
+  function removeBuiltIn(id: string) {
+    const previous = hidden
+    const text = builtIns.find((c) => c.id === id)?.text ?? ''
+    setHidden((h) => [...h, id])
+    setToast({ text: `Removed \u201c${text}\u201d.`, undo: () => setHidden(previous) })
+  }
+
+  function resetBuiltIns() {
+    const prevEdits = edits
+    const prevHidden = hidden
+    setEdits({})
+    setHidden([])
+    setToast({
+      text: 'Built-in challenges restored.',
+      undo: () => {
+        setEdits(prevEdits)
+        setHidden(prevHidden)
+      },
+    })
   }
 
   const update = (patch: Partial<Settings>) => setSettings((s) => ({ ...s, ...patch }))
@@ -269,7 +313,18 @@ export default function App() {
         </Paper>
       </Box>
 
-      <ChallengeManager custom={custom} onAdd={addChallenge} onUpdate={updateChallenge} onDelete={deleteChallenge} />
+      <ChallengeManager
+        custom={custom}
+        builtIns={builtIns}
+        removed={removedBuiltIns}
+        onAdd={addChallenge}
+        onUpdate={updateChallenge}
+        onDelete={deleteChallenge}
+        onEditBuiltIn={editBuiltIn}
+        onRemoveBuiltIn={removeBuiltIn}
+        onRestoreBuiltIn={(id) => setHidden((h) => h.filter((x) => x !== id))}
+        onResetBuiltIns={resetBuiltIns}
+      />
 
       <Typography component="footer" variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 5 }}>
         Fan-made and unofficial. Not affiliated with HoYoverse.
