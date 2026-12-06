@@ -7,7 +7,7 @@ A bingo card generator for Genshin Impact challenges you can finish with free, i
 - Deal a random 3×3, 4×4 or 5×5 card from 75 built-in challenges (Explore, Gather, Combat, Reactions, Daily), with an optional free center square.
 - Tap squares to mark them; completed rows, columns and diagonals light up gold.
 - Add, edit and delete your own challenges and mix them into new cards.
-- Every card has a code. The same code, size and options deal the same card, so friends can race on one card.
+- Every card has a code. Cards are saved online under their code on the hosted page, so a friend who loads the code gets the exact same squares, custom challenges included. Elsewhere the code re-deals from your own list.
 - Your challenges, settings and current card are saved in the browser (localStorage). No accounts.
 - Multiplayer: start a game to get a game code, and a friend joins with it. You share one card, each player's marks sync live (friends' marks show as coloured dots), and the scoreboard shows who got bingo first. "New card for everyone" starts a fresh round.
 

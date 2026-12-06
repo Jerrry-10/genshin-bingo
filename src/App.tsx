@@ -11,6 +11,8 @@ import { ChallengeManager, type BuiltInChallenge } from './components/ChallengeM
 import { DEFAULT_CHALLENGES } from './data/challenges'
 import { dealCard, hasCenter } from './lib/card'
 import { newCode } from './lib/rng'
+import { fetchSharedCard, saveSharedCard } from './lib/cloud'
+import { CATEGORIES } from './types'
 import { load, save } from './lib/storage'
 import { makeTheme, useMode } from './theme'
 import type { Card, Category, Challenge } from './types'
@@ -61,6 +63,8 @@ export default function App() {
   })
   const [codeInput, setCodeInput] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [loadingCode, setLoadingCode] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
   const mode = useMode()
   const theme = useMemo(() => makeTheme(mode), [mode])
@@ -68,6 +72,11 @@ export default function App() {
   useEffect(() => save('gb.custom', custom), [custom])
   useEffect(() => save('gb.settings', settings), [settings])
   useEffect(() => save('gb.card', card), [card])
+  useEffect(() => {
+    if (!card.shared) share(card)
+    // Only on first load: later cards are shared when they're dealt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   useEffect(() => save('gb.builtinEdits', edits), [edits])
   useEffect(() => save('gb.hidden', hidden), [hidden])
 
@@ -106,29 +115,60 @@ export default function App() {
     await game.newRound({ code: result.code, size: result.size, freeCenter: result.freeCenter, cells: result.cells })
   }
 
+  function applyCard(next: Card) {
+    const previous = card
+    setError('')
+    setCard(next)
+    if (previous.marked.some((m, i) => m && previous.cells[i].id !== 'free')) {
+      setToast({ text: `New card ${next.code}. Your old card's progress was cleared.`, undo: () => setCard(previous) })
+    }
+  }
+
+  /** Saves a card online so its code loads the exact same squares for anyone. */
+  function share(next: Card) {
+    saveSharedCard(next).then((ok) => ok && setCard((c) => (c.code === next.code ? { ...c, shared: true } : c)))
+  }
+
   function deal(code: string) {
     const result = dealCard(code, settings.size, settings.freeCenter, settings.includeCustom, poolFor(settings.includeCustom, custom, builtIns))
     if ('error' in result) {
       setError(result.error)
       return
     }
-    const previous = card
-    setError('')
-    setCard(result)
-    if (previous.marked.some((m, i) => m && previous.cells[i].id !== 'free')) {
-      setToast({ text: `New card ${code}. Your old card's progress was cleared.`, undo: () => setCard(previous) })
-    }
+    setNotice('')
+    applyCard(result)
+    share(result)
   }
 
-  function loadCode(e: React.FormEvent) {
+  async function loadCode(e: React.FormEvent) {
     e.preventDefault()
     const code = codeInput.trim().toUpperCase()
     if (!/^[A-Z0-9]{1,12}$/.test(code)) {
       setError('Card codes are letters and numbers, up to 12 characters.')
       return
     }
-    deal(code)
+    setLoadingCode(true)
+    const saved = await fetchSharedCard(code)
+    setLoadingCode(false)
     setCodeInput('')
+    if (saved) {
+      const cells: Challenge[] = saved.cells.map((c) => ({
+        id: String(c.id),
+        text: String(c.text),
+        category: (CATEGORIES as string[]).includes(c.category) ? (c.category as Category) : 'Explore',
+        ...(c.custom ? { custom: true } : {}),
+      }))
+      setNotice(`Loaded card ${code} exactly as it was dealt.`)
+      applyCard({ code, size: saved.size, freeCenter: saved.freeCenter, includeCustom: false, cells, marked: cells.map((c) => c.id === 'free'), shared: true })
+      return
+    }
+    const result = dealCard(code, settings.size, settings.freeCenter, settings.includeCustom, poolFor(settings.includeCustom, custom, builtIns))
+    if ('error' in result) {
+      setError(result.error)
+      return
+    }
+    setNotice(`Card ${code} isn't saved online, so it was dealt from your own challenge list and may not match your friend's.`)
+    applyCard(result)
   }
 
   function toggle(i: number) {
@@ -296,13 +336,14 @@ export default function App() {
                   onChange={(e) => setCodeInput(e.target.value.toUpperCase())}
                   slotProps={{ htmlInput: { autoCapitalize: 'characters', style: { letterSpacing: '.06em' } } }}
                 />
-                <Button type="submit" variant="contained">Load</Button>
+                <Button type="submit" variant="contained" disabled={loadingCode}>{loadingCode ? 'Loading…' : 'Load'}</Button>
               </Stack>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Same code, size and options give the same card. Their own challenges only match if you have them too.
+                Enter a friend's card code to get the exact same card, including their own challenges.
               </Typography>
             </Box>
             {error && <Alert severity="error">{error}</Alert>}
+            {notice && !error && <Alert severity={notice.startsWith('Loaded') ? 'success' : 'warning'} onClose={() => setNotice('')}>{notice}</Alert>}
 
             <Button variant="outlined" onClick={clearMarks}>Clear my marks</Button>
                 <Divider />

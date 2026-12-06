@@ -56,3 +56,36 @@ export function connect(): Promise<Cloud | null> {
   })()
   return pending
 }
+
+/** A dealt card saved online under its code, so anyone loading the code gets the same squares. */
+export interface SharedCard {
+  code: string
+  size: 3 | 4 | 5
+  freeCenter: boolean
+  cells: { id: string; text: string; category: string; custom?: boolean }[]
+}
+
+export async function saveSharedCard(card: SharedCard): Promise<boolean> {
+  const cloud = await connect()
+  if (!cloud) return false
+  try {
+    const { code, size, freeCenter, cells } = card
+    await cloud.db.doc(`cards/${code}`).set({ code, size, freeCenter, cells, savedAt: Date.now() })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function fetchSharedCard(code: string): Promise<SharedCard | null> {
+  const cloud = await connect()
+  if (!cloud) return null
+  try {
+    const snap = await cloud.db.doc(`cards/${code}`).get()
+    const v = snap.data() as SharedCard | undefined
+    if (!snap.exists || !v || ![3, 4, 5].includes(v.size) || !Array.isArray(v.cells) || v.cells.length !== v.size * v.size) return null
+    return v
+  } catch {
+    return null
+  }
+}
