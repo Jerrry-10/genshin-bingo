@@ -18,9 +18,9 @@ const raw: Record<Category, string[]> = {
     "Sail a Waverider",
     "Swim underwater in Fontaine",
     "Climb a Statue of The Seven",
-    "Take a picture at the wangsheng funeral parlor",
-    "Sit in the venti statue in monsandt",
-    "kill yourself in the hallowing (any)",
+    "Take a picture at the Wangsheng Funeral Parlor",
+    "Sit in the Venti statue in Mondstadt",
+    "Kill yourself in the Hallowing (any)",
     "Go in a train",
   ],
   Gather: [
@@ -94,10 +94,10 @@ const raw: Record<Category, string[]> = {
     "Take a picture in Photo Mode",
     "Equip a 1 star weapon",
     "Level ANY weapon 10 levels",
-    "Messenge someone on your friends list \"Hu Tao\"",
+    "Message someone on your friends list \"Hu Tao\"",
     "Use elemental sight",
-    "Sacrifice a character infront of the wangsheng funeral parlor",
-    "Messege Teki \"fuck you\"",
+    "Sacrifice a character in front of the Wangsheng Funeral Parlor",
+    "Message Teki \"fuck you\"",
   ],
 }
 
