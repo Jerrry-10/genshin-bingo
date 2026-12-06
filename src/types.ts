@@ -16,4 +16,6 @@ export interface Card {
   includeCustom: boolean
   cells: Challenge[]
   marked: boolean[]
+  /** True once the card is saved online under its code. */
+  shared?: boolean
 }
