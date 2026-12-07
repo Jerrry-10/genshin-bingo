@@ -183,12 +183,13 @@ export function useGame() {
   }
 
   function toggle(i: number) {
-    if (!card || !me) return
+    if (!card || !me || card.cells[i]?.id === 'free') return
     // A square another player has claimed is locked.
     if (owners && owners[i] && owners[i] !== me.id) return
     const now = Date.now()
     const times = me.markedAt?.length === card.cells.length ? me.markedAt : noTimes(card)
-    const marked = myMarks.map((m, j) => (j === i ? !m : m))
+    // The free space always stays checked, even on marks saved before this rule.
+    const marked = myMarks.map((m, j) => (j === i ? !m : m || card.cells[j].id === 'free'))
     const markedAt = marked.map((m, j) => (!m || card.cells[j].id === 'free' ? null : j === i ? now : (times[j] ?? now)))
     writeMarks(marked, markedAt)
   }

@@ -9,7 +9,7 @@ import { GamePanel, Lobby } from './components/GamePanel'
 import { useGame } from './lib/useGame'
 import { ChallengeManager, type BuiltInChallenge } from './components/ChallengeManager'
 import { DEFAULT_CHALLENGES } from './data/challenges'
-import { dealCard, hasCenter, hasWon } from './lib/card'
+import { dealCard, hasCenter, winCount } from './lib/card'
 import { fireConfetti } from './lib/confetti'
 import { newCode } from './lib/rng'
 import { fetchSharedCard, saveSharedCard } from './lib/cloud'
@@ -30,8 +30,10 @@ interface Settings {
 const DEFAULT_SETTINGS: Settings = { size: 5, freeCenter: true, includeCustom: true, win: 'line', lockout: false }
 
 /** What a player achieved, for the win announcement. */
-const winPhrase = (win: WinMode, lockout = false) =>
-  win === 'blackout' ? (lockout ? 'claimed the most squares' : 'filled the whole card') : 'got a bingo'
+const winNoteFor = (win: WinMode, count: number, who: string, lockout = false) =>
+  win === 'blackout'
+    ? lockout ? `${who} claimed the most squares!` : `${who} filled the whole card!`
+    : count > 1 ? `${who} got bingo #${count}!` : `${who} got a bingo!`
 
 interface Toast {
   text: string
@@ -109,35 +111,44 @@ export default function App() {
   const activeWin: WinMode = playing ? (game.card?.win ?? 'line') : settings.win
   const [winNote, setWinNote] = useState('')
 
-  // Solo: celebrate the moment the card is won (not when a won card is reloaded).
-  const soloWon = !playing && hasWon(card.size, card.marked, settings.win)
-  const soloWasWon = useRef(soloWon)
+  // Solo: celebrate every new bingo line (or the full card), including one re-made after unchecking
+  // a square. Reloading a card that is already won does not replay it.
+  const soloWins = playing ? 0 : winCount(card.size, card.marked, settings.win)
+  // Switching the win rule or dealing a card resets the count without celebrating.
+  const soloKey = `${card.code}|${settings.win}`
+  const soloPrev = useRef({ key: soloKey, wins: soloWins })
   useEffect(() => {
-    if (soloWon && !soloWasWon.current) {
+    const prev = soloPrev.current
+    if (prev.key === soloKey && soloWins > prev.wins) {
       fireConfetti()
-      setWinNote(`You ${winPhrase(settings.win)}!`)
+      setWinNote(winNoteFor(settings.win, soloWins, 'You'))
     }
-    soloWasWon.current = soloWon
-  }, [soloWon, settings.win])
+    soloPrev.current = { key: soloKey, wins: soloWins }
+  }, [soloKey, soloWins, settings.win])
 
-  // Live: every player sees confetti when anyone in the game wins this round. Wins that had
-  // already happened when we joined are remembered without celebrating them again.
-  const celebrated = useRef<{ room: string | null; keys: Set<string> }>({ room: null, keys: new Set() })
+  // Live: every player sees confetti whenever anyone in the game makes a new bingo this round,
+  // including one re-made after unchecking a square. Bingos that already existed when we joined
+  // are remembered without celebrating them again.
+  const celebrated = useRef<{ room: string | null; wins: Map<string, number> }>({ room: null, wins: new Map() })
   useEffect(() => {
     if (!playing || !game.card || game.status !== 'live') return
-    const round = game.card.round
-    const winners = game.players.filter((p) => p.firstBingoAt !== null).map((p) => ({ p, key: `${round}:${p.id}` }))
+    const { round, size } = game.card
+    const win = game.card.win ?? 'line'
+    const lockout = Boolean(game.card.lockout)
+    // Under lockout, "most squares" is won when nobody can catch up, which no single board shows.
+    const countFor = (p: (typeof game.players)[number]) =>
+      lockout && win === 'blackout' ? (p.firstBingoAt !== null ? 1 : 0) : winCount(size, p.marked, win)
+    const now = game.players.map((p) => ({ p, key: `${round}:${p.id}`, count: countFor(p) }))
     const seen = celebrated.current
     if (seen.room !== room) {
-      celebrated.current = { room, keys: new Set(winners.map((w) => w.key)) }
+      celebrated.current = { room, wins: new Map(now.map((w) => [w.key, w.count])) }
       return
     }
-    const fresh = winners.filter((w) => !seen.keys.has(w.key))
+    const fresh = now.filter((w) => w.count > (seen.wins.get(w.key) ?? 0))
+    now.forEach((w) => seen.wins.set(w.key, w.count))
     if (!fresh.length) return
-    fresh.forEach((w) => seen.keys.add(w.key))
     fireConfetti(fresh.map((w) => w.p.color))
-    const phrase = winPhrase(game.card.win ?? 'line', game.card.lockout)
-    setWinNote(fresh.map((w) => (w.p.isMe ? `You ${phrase}!` : `${w.p.name} ${phrase}!`)).join(' '))
+    setWinNote(fresh.map((w) => winNoteFor(win, w.count, w.p.isMe ? 'You' : w.p.name, lockout)).join(' '))
   }, [playing, room, game.card, game.status, game.players])
 
   const shown: Card | null = playing
@@ -234,7 +245,8 @@ export default function App() {
   }
 
   function toggle(i: number) {
-    setCard((c) => ({ ...c, marked: c.marked.map((m, j) => (j === i ? !m : m)) }))
+    // The free space always stays checked.
+    setCard((c) => (c.cells[i]?.id === 'free' ? c : { ...c, marked: c.marked.map((m, j) => (j === i ? !m : m)) }))
   }
 
   function clearMarks() {

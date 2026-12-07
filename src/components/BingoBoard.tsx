@@ -78,10 +78,10 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line', claims, 
             <ButtonBase
               key={`${cell.id}-${i}`}
               aria-pressed={marked}
-              aria-disabled={locked || undefined}
+              aria-disabled={free || locked || undefined}
               aria-label={locked ? `${cell.text}. Claimed by ${claim?.label}` : undefined}
-              title={locked ? `Claimed by ${claim?.label}` : undefined}
-              onClick={() => !locked && onToggle(i)}
+              title={free ? 'Free space: always checked' : locked ? `Claimed by ${claim?.label}` : undefined}
+              onClick={() => !free && !locked && onToggle(i)}
               focusRipple={!locked}
               sx={(t) => ({
                 position: 'relative',
@@ -95,12 +95,12 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line', claims, 
                 boxShadow: inLine.has(i) ? `inset 0 0 0 2px ${t.palette.warning.main}` : 'none',
                 bgcolor: fill ?? alpha(t.palette.primary.main, t.palette.mode === 'dark' ? 0.08 : 0.06),
                 color: free || filled ? '#fff' : 'text.primary',
-                cursor: locked ? 'not-allowed' : 'pointer',
+                cursor: locked ? 'not-allowed' : free ? 'default' : 'pointer',
                 opacity: locked ? 0.85 : 1,
                 overflow: 'hidden',
                 textAlign: 'center',
                 transition: 'transform .15s',
-                '&:hover': { transform: locked ? 'none' : 'translateY(-2px)' },
+                '&:hover': { transform: free || locked ? 'none' : 'translateY(-2px)' },
                 '@media (prefers-reduced-motion: reduce)': { transition: 'none', '&:hover': { transform: 'none' } },
                 '&::before': { content: '""', position: 'absolute', inset: '0 0 auto', height: 5, bgcolor: color },
               })}
