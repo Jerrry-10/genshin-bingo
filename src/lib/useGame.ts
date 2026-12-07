@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { completedLines } from './card'
+import { hasWon } from './card'
 import { MAX_PLAYERS, openRoom, type GameCard, type LinkStatus, type RemotePlayer, type RoomSession } from './live'
 import { load, save } from './storage'
 
@@ -165,7 +165,7 @@ export function useGame() {
     const s = session.current
     if (!s || !card || !me) return
     const marked = myMarks.map((m, j) => (j === i ? !m : m))
-    const hasBingo = completedLines(card.size, marked).length > 0
+    const hasBingo = hasWon(card.size, marked, card.win)
     const firstBingoAt = hasBingo ? (me.firstBingoAt ?? Date.now()) : null
     const next = { name: me.name, marked, round: card.round, firstBingoAt, joinedAt: me.joinedAt }
     setPlayers((list) => list.map((p) => (p.id === me.id ? { ...p, ...next } : p)))

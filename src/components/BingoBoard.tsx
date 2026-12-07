@@ -2,7 +2,7 @@ import { Box, ButtonBase, Chip, Paper, Stack, Typography } from '@mui/material'
 import { alpha } from '@mui/material/styles'
 import { completedLines } from '../lib/card'
 import { CATEGORY_COLORS } from '../theme'
-import type { Card } from '../types'
+import type { Card, WinMode } from '../types'
 
 export interface Rival {
   id: string
@@ -16,12 +16,20 @@ interface Props {
   onToggle: (index: number) => void
   /** Other players in a multiplayer game; their marks show as small dots. */
   rivals?: Rival[]
+  /** The win condition, which changes what the status chip counts. */
+  win?: WinMode
 }
 
-export function BingoBoard({ card, onToggle, rivals = [] }: Props) {
+export function BingoBoard({ card, onToggle, rivals = [], win = 'line' }: Props) {
   const lines = completedLines(card.size, card.marked)
   const inLine = new Set(lines.flat())
   const done = card.marked.filter(Boolean).length
+  const total = card.cells.length
+  const won = win === 'blackout' ? done === total : lines.length > 0
+  const label =
+    win === 'blackout'
+      ? won ? 'Full card!' : `${total - done} to go`
+      : lines.length === 0 ? 'No bingo yet' : lines.length === 1 ? 'Bingo!' : `${lines.length} bingos!`
 
   return (
     <Paper component="section" aria-label="Bingo card" sx={{ p: { xs: 1, sm: 2 }, borderRadius: '20px', boxShadow: '0 18px 40px -20px rgb(10 30 60 / .45)' }}>
@@ -30,14 +38,14 @@ export function BingoBoard({ card, onToggle, rivals = [] }: Props) {
           Card <Box component="strong" sx={{ color: 'text.primary', letterSpacing: '.06em', fontSize: 16 }}>{card.code}</Box>
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          {done} of {card.cells.length} done
+          {done} of {total} done · {win === 'blackout' ? 'Fill the whole card' : 'Get 1 bingo'}
         </Typography>
         <Box sx={{ flex: 1 }} />
         <Chip
           aria-live="polite"
-          label={lines.length === 0 ? 'No bingo yet' : lines.length === 1 ? 'Bingo!' : `${lines.length} bingos!`}
-          color={lines.length ? 'warning' : 'default'}
-          variant={lines.length ? 'filled' : 'outlined'}
+          label={label}
+          color={won ? 'warning' : 'default'}
+          variant={won ? 'filled' : 'outlined'}
           sx={{ fontWeight: 700 }}
         />
       </Stack>

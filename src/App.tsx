@@ -3,25 +3,32 @@ import {
   ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import { ThemeProvider } from '@mui/material/styles'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { BingoBoard, type Rival } from './components/BingoBoard'
 import { GamePanel, Lobby } from './components/GamePanel'
 import { useGame } from './lib/useGame'
 import { ChallengeManager, type BuiltInChallenge } from './components/ChallengeManager'
 import { DEFAULT_CHALLENGES } from './data/challenges'
-import { dealCard, hasCenter } from './lib/card'
+import { dealCard, hasCenter, hasWon } from './lib/card'
+import { fireConfetti } from './lib/confetti'
 import { newCode } from './lib/rng'
 import { fetchSharedCard, saveSharedCard } from './lib/cloud'
 import { CATEGORIES } from './types'
 import { load, save } from './lib/storage'
 import { makeTheme, useMode } from './theme'
-import type { Card, Category, Challenge } from './types'
+import type { Card, Category, Challenge, WinMode } from './types'
 
 interface Settings {
   size: Card['size']
   freeCenter: boolean
   includeCustom: boolean
+  win: WinMode
 }
+
+const DEFAULT_SETTINGS: Settings = { size: 5, freeCenter: true, includeCustom: true, win: 'line' }
+
+/** What a player achieved, for the win announcement. */
+const winPhrase = (win: WinMode) => (win === 'blackout' ? 'filled the whole card' : 'got a bingo')
 
 interface Toast {
   text: string
@@ -48,9 +55,7 @@ function poolFor(includeCustom: boolean, custom: Challenge[], builtIns: Challeng
 
 export default function App() {
   const [custom, setCustom] = useState<Challenge[]>(() => load('gb.custom', []))
-  const [settings, setSettings] = useState<Settings>(() =>
-    load('gb.settings', { size: 5, freeCenter: true, includeCustom: true }),
-  )
+  const [settings, setSettings] = useState<Settings>(() => ({ ...DEFAULT_SETTINGS, ...load<Partial<Settings>>('gb.settings', {}) }))
   const [edits, setEdits] = useState<Edits>(() => load('gb.builtinEdits', {}))
   const [hidden, setHidden] = useState<string[]>(() => load('gb.hidden', []))
   const builtIns = useMemo(() => effectiveBuiltIns(edits, hidden), [edits, hidden])
@@ -97,6 +102,41 @@ export default function App() {
     history.replaceState(null, '', url)
   }
 
+  // The win condition in force: the live game's own (shared by everyone), or this player's setting when solo.
+  const activeWin: WinMode = playing ? (game.card?.win ?? 'line') : settings.win
+  const [winNote, setWinNote] = useState('')
+
+  // Solo: celebrate the moment the card is won (not when a won card is reloaded).
+  const soloWon = !playing && hasWon(card.size, card.marked, settings.win)
+  const soloWasWon = useRef(soloWon)
+  useEffect(() => {
+    if (soloWon && !soloWasWon.current) {
+      fireConfetti()
+      setWinNote(`You ${winPhrase(settings.win)}!`)
+    }
+    soloWasWon.current = soloWon
+  }, [soloWon, settings.win])
+
+  // Live: every player sees confetti when anyone in the game wins this round. Wins that had
+  // already happened when we joined are remembered without celebrating them again.
+  const celebrated = useRef<{ room: string | null; keys: Set<string> }>({ room: null, keys: new Set() })
+  useEffect(() => {
+    if (!playing || !game.card || game.status !== 'live') return
+    const round = game.card.round
+    const winners = game.players.filter((p) => p.firstBingoAt !== null).map((p) => ({ p, key: `${round}:${p.id}` }))
+    const seen = celebrated.current
+    if (seen.room !== room) {
+      celebrated.current = { room, keys: new Set(winners.map((w) => w.key)) }
+      return
+    }
+    const fresh = winners.filter((w) => !seen.keys.has(w.key))
+    if (!fresh.length) return
+    fresh.forEach((w) => seen.keys.add(w.key))
+    fireConfetti(fresh.map((w) => w.p.color))
+    const phrase = winPhrase(game.card.win ?? 'line')
+    setWinNote(fresh.map((w) => (w.p.isMe ? `You ${phrase}!` : `${w.p.name} ${phrase}!`)).join(' '))
+  }, [playing, room, game.card, game.status, game.players])
+
   const shown: Card | null = playing
     ? game.card && { code: game.card.code, size: game.card.size, freeCenter: game.card.freeCenter, includeCustom: false, cells: game.card.cells, marked: game.myMarks }
     : card
@@ -108,7 +148,7 @@ export default function App() {
 
   async function startGame() {
     const code = newCode()
-    await game.create(code, playerName.trim(), { code: card.code, size: card.size, freeCenter: card.freeCenter, cells: card.cells })
+    await game.create(code, playerName.trim(), { code: card.code, size: card.size, freeCenter: card.freeCenter, cells: card.cells, win: settings.win })
     clearInvite()
   }
 
@@ -123,7 +163,7 @@ export default function App() {
       setError(result.error)
       return
     }
-    await game.newRound({ code: result.code, size: result.size, freeCenter: result.freeCenter, cells: result.cells })
+    await game.newRound({ code: result.code, size: result.size, freeCenter: result.freeCenter, cells: result.cells, win: settings.win })
   }
 
   function applyCard(next: Card) {
@@ -280,7 +320,7 @@ export default function App() {
         }}
       >
         {shown ? (
-          <BingoBoard card={shown} onToggle={playing ? game.toggle : toggle} rivals={rivals} />
+          <BingoBoard card={shown} win={activeWin} onToggle={playing ? game.toggle : toggle} rivals={rivals} />
         ) : (
           <Paper sx={{ p: 4, borderRadius: '20px', textAlign: 'center' }}>
             <Typography sx={{ mb: 2 }}>Loading game {room}…</Typography>
@@ -297,6 +337,7 @@ export default function App() {
                 error={game.error}
                 card={game.card}
                 players={game.players}
+                win={activeWin}
                 winnerId={game.winnerId}
                 onNewRound={newRound}
                 onLeave={() => void game.leave()}
@@ -325,6 +366,26 @@ export default function App() {
                   </ToggleButton>
                 ))}
               </ToggleButtonGroup>
+            </Box>
+
+            <Box>
+              <Typography id="win-label" sx={{ fontWeight: 700, mb: 1 }}>To win</Typography>
+              <ToggleButtonGroup
+                exclusive
+                fullWidth
+                color="primary"
+                aria-labelledby="win-label"
+                value={settings.win}
+                onChange={(_, v: WinMode | null) => v && update({ win: v })}
+              >
+                <ToggleButton value="line" sx={{ fontWeight: 700 }}>1 bingo</ToggleButton>
+                <ToggleButton value="blackout" sx={{ fontWeight: 700 }}>All {settings.size * settings.size} squares</ToggleButton>
+              </ToggleButtonGroup>
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+                {playing
+                  ? 'Used for the next card you deal for everyone.'
+                  : 'One full row, column or diagonal, or every square on the card. Live games use this for everyone.'}
+              </Typography>
             </Box>
 
             <Box>
@@ -392,6 +453,17 @@ export default function App() {
       <Typography component="footer" variant="body2" color="text.secondary" sx={{ textAlign: 'center', py: 5 }}>
         Fan-made and unofficial. Not affiliated with HoYoverse.
       </Typography>
+
+      <Snackbar
+        open={Boolean(winNote)}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        autoHideDuration={5000}
+        onClose={(_, reason) => reason !== 'clickaway' && setWinNote('')}
+      >
+        <Alert severity="success" variant="filled" icon={<span aria-hidden>🎉</span>} onClose={() => setWinNote('')} sx={{ fontWeight: 700, fontSize: 16 }}>
+          {winNote}
+        </Alert>
+      </Snackbar>
 
       <Snackbar
         open={Boolean(toast)}

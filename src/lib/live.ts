@@ -3,7 +3,7 @@
 //  - On the hosted Claude artifact page, the page's realtime document store (`window.claude`).
 //  - Everywhere else (GitHub Pages, Netlify, local dev), a public MQTT broker over secure
 //    WebSockets. No accounts and no server to run: retained messages hold the room's state.
-import type { Challenge } from '../types'
+import type { Challenge, WinMode } from '../types'
 import { connect as connectClaude } from './cloud'
 import { load, save } from './storage'
 
@@ -15,6 +15,8 @@ export interface GameCard {
   freeCenter: boolean
   cells: Challenge[]
   round: number
+  /** Win condition for this card. Games made before this option existed are 'line'. */
+  win?: WinMode
 }
 
 /** What each player publishes about themselves. */
@@ -22,6 +24,7 @@ export interface PlayerState {
   name: string
   marked: boolean[]
   round: number
+  /** When this player first met the card's win condition this round. */
   firstBingoAt: number | null
   joinedAt: number
 }

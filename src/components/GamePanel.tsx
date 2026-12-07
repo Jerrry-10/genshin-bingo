@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { completedLines } from '../lib/card'
 import { MAX_PLAYERS } from '../lib/live'
 import type { GameCard, GameStatus, Player } from '../lib/useGame'
+import type { WinMode } from '../types'
 
 const NAME_MAX = 20
 
@@ -125,13 +126,14 @@ interface GameProps {
   error: string
   card: GameCard | null
   players: Player[]
+  win: WinMode
   winnerId: string | null
   onNewRound: () => Promise<void>
   onLeave: () => void
 }
 
 /** Shown while in a game: the code to share, everyone's live boards, and round controls. */
-export function GamePanel({ room, status, error, card, players, winnerId, onNewRound, onLeave }: GameProps) {
+export function GamePanel({ room, status, error, card, players, win, winnerId, onNewRound, onLeave }: GameProps) {
   const [copied, setCopied] = useState('')
   const [busy, setBusy] = useState(false)
   const sorted = [...players].sort((a, b) => (a.isMe ? -1 : b.isMe ? 1 : 0))
@@ -171,6 +173,9 @@ export function GamePanel({ room, status, error, card, players, winnerId, onNewR
           <Typography sx={{ fontWeight: 700, mb: 1 }}>
             Players ({players.length}/{MAX_PLAYERS})
           </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mt: -0.75, mb: 1 }}>
+            To win: {win === 'blackout' ? `all ${card.cells.length} squares` : '1 bingo'}
+          </Typography>
           <Stack spacing={1.25} divider={<Divider flexItem />}>
             {sorted.map((p) => {
               const done = p.marked.filter(Boolean).length
@@ -191,7 +196,7 @@ export function GamePanel({ room, status, error, card, players, winnerId, onNewR
                         {!p.online && !p.isMe && ' · away'}
                       </Typography>
                     </Box>
-                    {winnerId === p.id && <Chip size="small" color="warning" label="First bingo" />}
+                    {winnerId === p.id && <Chip size="small" color="warning" label={win === 'blackout' ? 'First full card' : 'First bingo'} />}
                   </Stack>
                   {!p.isMe && <MiniBoard card={card} player={p} />}
                 </Stack>

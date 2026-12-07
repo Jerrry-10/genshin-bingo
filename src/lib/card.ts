@@ -1,5 +1,5 @@
 import { FREE_SPACE } from '../data/challenges'
-import type { Card, Challenge } from '../types'
+import type { Card, Challenge, WinMode } from '../types'
 import { seeded, shuffle } from './rng'
 
 export const hasCenter = (size: number) => size % 2 === 1
@@ -34,4 +34,10 @@ export function completedLines(size: number, marked: boolean[]): number[][] {
   lines.push([...Array(size)].map((_, i) => i * size + i))
   lines.push([...Array(size)].map((_, i) => i * size + (size - 1 - i)))
   return lines.filter((line) => line.every((i) => marked[i]))
+}
+
+/** True once the marks meet the win condition: any full line, or every square for blackout. */
+export function hasWon(size: number, marked: boolean[], win: WinMode = 'line'): boolean {
+  if (win === 'blackout') return marked.length === size * size && marked.every(Boolean)
+  return completedLines(size, marked).length > 0
 }
