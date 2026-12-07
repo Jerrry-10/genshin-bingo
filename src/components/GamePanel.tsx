@@ -53,14 +53,11 @@ export function Lobby({ name, onName, invite, onCreate, onJoin, error: outerErro
         slotProps={{ htmlInput: { maxLength: NAME_MAX, autoComplete: 'nickname' } }}
         sx={{ mb: 1.5 }}
       />
-      <Button fullWidth variant="contained" color="secondary" disabled={busy} onClick={() => run(onCreate)}>
-        {busy ? 'Connecting…' : 'Start a live game'}
-      </Button>
       <Stack
         direction="row"
         spacing={1}
         component="form"
-        sx={{ mt: 1.5 }}
+        sx={{ mb: 1.5 }}
         onSubmit={(e) => {
           e.preventDefault()
           const c = code.trim().toUpperCase()
@@ -80,6 +77,9 @@ export function Lobby({ name, onName, invite, onCreate, onJoin, error: outerErro
           Join
         </Button>
       </Stack>
+      <Button fullWidth variant="contained" color="secondary" disabled={busy} onClick={() => run(onCreate)}>
+        {busy ? 'Connecting…' : 'Start a live game'}
+      </Button>
       {invite && !shownError && (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
           You were invited to game {invite}. Pick a username and press Join.

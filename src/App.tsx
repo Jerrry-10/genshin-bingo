@@ -248,6 +248,18 @@ export default function App() {
           pb: { xs: 8, sm: 12 },
         }}
       >
+        <Typography
+          sx={{
+            mb: 1,
+            fontSize: 13,
+            fontWeight: 600,
+            letterSpacing: '0.12em',
+            textTransform: 'uppercase',
+            opacity: 0.85,
+          }}
+        >
+          Created by Megumin
+        </Typography>
         <Typography variant="h1">Teyvat Bingo</Typography>
         <Typography sx={{ mt: 1, opacity: 0.92, maxWidth: '70ch' }}>
           Free-to-play challenges for your next session. Tap a square when you finish it.
