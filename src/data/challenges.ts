@@ -22,6 +22,10 @@ const raw: Record<Category, string[]> = {
     "Sit in the Venti statue in Mondstadt",
     "Kill yourself in the Hallowing (any)",
     "Go in a train",
+    "Visit a Statue of The Seven in 5 different nations",
+    "Glide from Starsnatch Cliff to the ground without landing",
+    "Climb to the roof of the Cathedral in Mondstadt",
+    "Swim across Cider Lake without running out of stamina",
   ],
   Gather: [
     "Pick 10 Sweet Flowers",
@@ -46,6 +50,7 @@ const raw: Record<Category, string[]> = {
     "Collect a Nilotpala Lotus",
     "Collect a Moonfall Silver",
     "Collect a Dendrobium",
+    "Collect a local specialty from 3 different nations",
   ],
   Combat: [
     "Defeat a Mitachurl",
@@ -68,6 +73,8 @@ const raw: Record<Category, string[]> = {
     "Defeat a Hypostasis",
     "Hit any local legend",
     "Kill any local legend",
+    "Defeat a Hypostasis without using any Elemental Bursts",
+    "Stun a Ruin Guard by shooting its weak spot with a bow",
   ],
   Reactions: [
     "Trigger Swirl",
@@ -83,6 +90,9 @@ const raw: Record<Category, string[]> = {
     "Trigger Burning",
     "Trigger Quicken",
     "Trigger a Stellar reaction",
+    "Trigger 3 different reactions on one enemy within 10 seconds",
+    "Freeze an enemy and Shatter it with a Claymore",
+    "Swirl two different elements in the same fight",
   ],
   Daily: [
     "Cook a dish",
@@ -98,6 +108,8 @@ const raw: Record<Category, string[]> = {
     "Use elemental sight",
     "Sacrifice a character in front of the Wangsheng Funeral Parlor",
     "Message Teki \"fuck you\"",
+    "Cook a character's special dish",
+    "Take a Photo Mode picture with an enemy in the frame",
   ],
 }
 
