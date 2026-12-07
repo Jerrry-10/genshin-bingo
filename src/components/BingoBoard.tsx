@@ -35,7 +35,8 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line', claims, 
   const lockout = Boolean(claims)
   const mostSquares = lockout && win === 'blackout'
   const lines = completedLines(card.size, card.marked)
-  const inLine = new Set(lines.flat())
+  // In full-card mode a single line isn't a bingo, so lines aren't highlighted.
+  const inLine = new Set(win === 'line' ? lines.flat() : [])
   const done = card.marked.filter(Boolean).length
   const total = card.cells.length
   const mine = card.marked.filter((m, i) => m && card.cells[i].id !== 'free').length

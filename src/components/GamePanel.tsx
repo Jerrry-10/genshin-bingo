@@ -92,8 +92,8 @@ export function Lobby({ name, onName, invite, onCreate, onJoin, error: outerErro
 }
 
 /** A small read-only copy of a player's board. */
-function MiniBoard({ card, player }: { card: GameCard; player: Player }) {
-  const inLine = new Set(completedLines(card.size, player.marked).flat())
+function MiniBoard({ card, player, win }: { card: GameCard; player: Player; win: WinMode }) {
+  const inLine = new Set(win === 'line' ? completedLines(card.size, player.marked).flat() : [])
   const px = card.size === 5 ? 13 : card.size === 4 ? 16 : 21
   return (
     <Box
@@ -196,13 +196,13 @@ export function GamePanel({ room, status, error, card, players, win, lockout = f
                         {p.isMe && ' (you)'}
                       </Typography>
                       <Typography variant="body2" color="text.secondary">
-                        {lockout ? `${claimed} claimed` : `${done} of ${card.cells.length}`} · {lines} {lines === 1 ? 'bingo' : 'bingos'}
+                        {lockout ? `${claimed} claimed` : `${done} of ${card.cells.length}`} {win === 'line' && ` · ${lines} ${lines === 1 ? 'bingo' : 'bingos'}`}
                         {!p.online && !p.isMe && ' · away'}
                       </Typography>
                     </Box>
                     {winnerId === p.id && <Chip size="small" color="warning" label={win === 'blackout' ? (lockout ? 'Most squares' : 'First full card') : 'First bingo'} />}
                   </Stack>
-                  {!p.isMe && <MiniBoard card={card} player={p} />}
+                  {!p.isMe && <MiniBoard card={card} player={p} win={win} />}
                 </Stack>
               )
             })}
