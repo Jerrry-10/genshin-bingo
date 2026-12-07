@@ -41,3 +41,9 @@ export function hasWon(size: number, marked: boolean[], win: WinMode = 'line'): 
   if (win === 'blackout') return marked.length === size * size && marked.every(Boolean)
   return completedLines(size, marked).length > 0
 }
+
+/** How many wins the marks hold: completed lines, or 1 for a full card in blackout. Confetti plays whenever this goes up. */
+export function winCount(size: number, marked: boolean[], win: WinMode = 'line'): number {
+  if (win === 'blackout') return hasWon(size, marked, win) ? 1 : 0
+  return completedLines(size, marked).length
+}
