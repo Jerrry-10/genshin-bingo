@@ -107,7 +107,6 @@ const raw: Record<Category, string[]> = {
     "Message someone on your friends list \"Hu Tao\"",
     "Use elemental sight",
     "Sacrifice a character in front of the Wangsheng Funeral Parlor",
-    "Message Teki \"fuck you\"",
     "Cook a character's special dish",
     "Take a Photo Mode picture with an enemy in the frame",
   ],
