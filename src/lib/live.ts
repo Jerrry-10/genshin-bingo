@@ -17,12 +17,16 @@ export interface GameCard {
   round: number
   /** Win condition for this card. Games made before this option existed are 'line'. */
   win?: WinMode
+  /** Lockout: the first player to finish a square claims it, and nobody else can mark it. */
+  lockout?: boolean
 }
 
 /** What each player publishes about themselves. */
 export interface PlayerState {
   name: string
   marked: boolean[]
+  /** When each square was marked (ms). Used to settle who claimed a square first in lockout. */
+  markedAt?: (number | null)[]
   round: number
   /** When this player first met the card's win condition this round. */
   firstBingoAt: number | null
@@ -66,6 +70,7 @@ export function parsePlayer(id: string, v: Record<string, unknown> | undefined, 
     online,
     name: v.name.slice(0, 20),
     marked: Array.isArray(v.marked) ? (v.marked as unknown[]).map(Boolean) : [],
+    markedAt: Array.isArray(v.markedAt) ? (v.markedAt as unknown[]).map((t) => (typeof t === 'number' ? t : null)) : undefined,
     round: typeof v.round === 'number' ? v.round : 0,
     firstBingoAt: typeof v.firstBingoAt === 'number' ? v.firstBingoAt : null,
     joinedAt: typeof v.joinedAt === 'number' ? v.joinedAt : 0,

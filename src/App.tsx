@@ -1,10 +1,10 @@
 import {
-  Alert, Box, Button, Checkbox, CssBaseline, Divider, FormControlLabel, LinearProgress, Paper, Snackbar, Stack, TextField,
+  Alert, Box, Button, Checkbox, CssBaseline, Divider, FormControlLabel, LinearProgress, Paper, Snackbar, Stack, Switch, TextField,
   ToggleButton, ToggleButtonGroup, Typography,
 } from '@mui/material'
 import { ThemeProvider } from '@mui/material/styles'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { BingoBoard, type Rival } from './components/BingoBoard'
+import { BingoBoard, type Claim, type Rival } from './components/BingoBoard'
 import { GamePanel, Lobby } from './components/GamePanel'
 import { useGame } from './lib/useGame'
 import { ChallengeManager, type BuiltInChallenge } from './components/ChallengeManager'
@@ -23,12 +23,15 @@ interface Settings {
   freeCenter: boolean
   includeCustom: boolean
   win: WinMode
+  /** Live games only: the first player to finish a square locks it for everyone else. */
+  lockout: boolean
 }
 
-const DEFAULT_SETTINGS: Settings = { size: 5, freeCenter: true, includeCustom: true, win: 'line' }
+const DEFAULT_SETTINGS: Settings = { size: 5, freeCenter: true, includeCustom: true, win: 'line', lockout: false }
 
 /** What a player achieved, for the win announcement. */
-const winPhrase = (win: WinMode) => (win === 'blackout' ? 'filled the whole card' : 'got a bingo')
+const winPhrase = (win: WinMode, lockout = false) =>
+  win === 'blackout' ? (lockout ? 'claimed the most squares' : 'filled the whole card') : 'got a bingo'
 
 interface Toast {
   text: string
@@ -133,7 +136,7 @@ export default function App() {
     if (!fresh.length) return
     fresh.forEach((w) => seen.keys.add(w.key))
     fireConfetti(fresh.map((w) => w.p.color))
-    const phrase = winPhrase(game.card.win ?? 'line')
+    const phrase = winPhrase(game.card.win ?? 'line', game.card.lockout)
     setWinNote(fresh.map((w) => (w.p.isMe ? `You ${phrase}!` : `${w.p.name} ${phrase}!`)).join(' '))
   }, [playing, room, game.card, game.status, game.players])
 
@@ -145,10 +148,18 @@ export default function App() {
         .filter((p) => !p.isMe)
         .map((p) => ({ id: p.id, label: p.name, color: p.color, marked: p.marked }))
     : []
+  const activeLockout = playing && Boolean(game.card?.lockout)
+  // Under lockout, who claimed each square, for the board to show and lock.
+  const claims: (Claim | null)[] | undefined = game.owners
+    ? game.owners.map((id) => {
+        const p = id ? game.players.find((x) => x.id === id) : undefined
+        return p ? { label: p.isMe ? 'You' : p.name, color: p.color, isMe: p.isMe } : null
+      })
+    : undefined
 
   async function startGame() {
     const code = newCode()
-    await game.create(code, playerName.trim(), { code: card.code, size: card.size, freeCenter: card.freeCenter, cells: card.cells, win: settings.win })
+    await game.create(code, playerName.trim(), { code: card.code, size: card.size, freeCenter: card.freeCenter, cells: card.cells, win: settings.win, lockout: settings.lockout })
     clearInvite()
   }
 
@@ -163,7 +174,7 @@ export default function App() {
       setError(result.error)
       return
     }
-    await game.newRound({ code: result.code, size: result.size, freeCenter: result.freeCenter, cells: result.cells, win: settings.win })
+    await game.newRound({ code: result.code, size: result.size, freeCenter: result.freeCenter, cells: result.cells, win: settings.win, lockout: settings.lockout })
   }
 
   function applyCard(next: Card) {
@@ -320,7 +331,14 @@ export default function App() {
         }}
       >
         {shown ? (
-          <BingoBoard card={shown} win={activeWin} onToggle={playing ? game.toggle : toggle} rivals={rivals} />
+          <BingoBoard
+            card={shown}
+            win={activeWin}
+            onToggle={playing ? game.toggle : toggle}
+            rivals={rivals}
+            claims={activeLockout ? claims : undefined}
+            won={activeLockout ? game.winnerId !== null && game.players.some((p) => p.isMe && p.id === game.winnerId) : undefined}
+          />
         ) : (
           <Paper sx={{ p: 4, borderRadius: '20px', textAlign: 'center' }}>
             <Typography sx={{ mb: 2 }}>Loading game {room}…</Typography>
@@ -338,6 +356,7 @@ export default function App() {
                 card={game.card}
                 players={game.players}
                 win={activeWin}
+                lockout={activeLockout}
                 winnerId={game.winnerId}
                 onNewRound={newRound}
                 onLeave={() => void game.leave()}
@@ -379,12 +398,24 @@ export default function App() {
                 onChange={(_, v: WinMode | null) => v && update({ win: v })}
               >
                 <ToggleButton value="line" sx={{ fontWeight: 700 }}>1 bingo</ToggleButton>
-                <ToggleButton value="blackout" sx={{ fontWeight: 700 }}>All {settings.size * settings.size} squares</ToggleButton>
+                <ToggleButton value="blackout" sx={{ fontWeight: 700 }}>
+                  {settings.lockout ? 'Most squares' : `All ${settings.size * settings.size} squares`}
+                </ToggleButton>
               </ToggleButtonGroup>
               <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
                 {playing
                   ? 'Used for the next card you deal for everyone.'
                   : 'One full row, column or diagonal, or every square on the card. Live games use this for everyone.'}
+              </Typography>
+              <FormControlLabel
+                sx={{ mt: 1 }}
+                control={<Switch checked={settings.lockout} onChange={(e) => update({ lockout: e.target.checked })} />}
+                label={<Typography sx={{ fontWeight: 700 }}>Lockout</Typography>}
+              />
+              <Typography variant="body2" color="text.secondary">
+                Live games only. The first player to finish a square claims it and locks it for everyone else. The free space
+                counts for everyone.
+                {settings.lockout && settings.win === 'blackout' && ' Nobody can fill the card under lockout, so the most squares wins.'}
               </Typography>
             </Box>
 
