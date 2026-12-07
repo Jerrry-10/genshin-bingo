@@ -80,30 +80,41 @@ export default function App() {
   useEffect(() => save('gb.builtinEdits', edits), [edits])
   useEffect(() => save('gb.hidden', hidden), [hidden])
 
-  const [room, setRoom] = useState<string | null>(() => load('gb.room', null))
-  useEffect(() => save('gb.room', room), [room])
-  const game = useGame(room)
-  const playing = Boolean(room && game.available !== false)
+  const game = useGame()
+  const room = game.room
+  const playing = Boolean(room)
+  const [playerName, setPlayerName] = useState(() => load('gb.name', ''))
+  useEffect(() => save('gb.name', playerName), [playerName])
+  // A shared link like ?game=ABC123 fills in the code to join.
+  const [invite] = useState(() => {
+    const code = new URLSearchParams(location.search).get('game')?.toUpperCase() ?? ''
+    return /^[A-Z0-9]{4,12}$/.test(code) ? code : ''
+  })
+  function clearInvite() {
+    if (!location.search.includes('game=')) return
+    const url = new URL(location.href)
+    url.searchParams.delete('game')
+    history.replaceState(null, '', url)
+  }
 
   const shown: Card | null = playing
     ? game.card && { code: game.card.code, size: game.card.size, freeCenter: game.card.freeCenter, includeCustom: false, cells: game.card.cells, marked: game.myMarks }
     : card
   const rivals: Rival[] = playing
     ? game.players
-        .filter((p) => p.id !== game.uid)
-        .map((p) => ({ id: p.id, label: p.profile?.name || 'Your friend', color: p.profile?.color || '#e0603a', marked: p.marked }))
+        .filter((p) => !p.isMe)
+        .map((p) => ({ id: p.id, label: p.name, color: p.color, marked: p.marked }))
     : []
 
   async function startGame() {
     const code = newCode()
-    await game.create(code, { code: card.code, size: card.size, freeCenter: card.freeCenter, cells: card.cells })
-    setRoom(code)
+    await game.create(code, playerName.trim(), { code: card.code, size: card.size, freeCenter: card.freeCenter, cells: card.cells })
+    clearInvite()
   }
 
   async function joinGame(code: string) {
-    const ok = await game.join(code)
-    if (!ok) throw new Error('No game with that code. Check it with your friend.')
-    setRoom(code)
+    await game.join(code, playerName.trim())
+    clearInvite()
   }
 
   async function newRound() {
@@ -270,14 +281,13 @@ export default function App() {
             {playing && room ? (
               <GamePanel
                 room={room}
-                uid={game.uid}
                 status={game.status}
                 error={game.error}
                 card={game.card}
                 players={game.players}
                 winnerId={game.winnerId}
                 onNewRound={newRound}
-                onLeave={() => setRoom(null)}
+                onLeave={() => void game.leave()}
               />
             ) : (
               <>
@@ -347,7 +357,7 @@ export default function App() {
 
             <Button variant="outlined" onClick={clearMarks}>Clear my marks</Button>
                 <Divider />
-                <Lobby available={game.available} onCreate={startGame} onJoin={joinGame} />
+                <Lobby name={playerName} onName={setPlayerName} invite={invite} onCreate={startGame} onJoin={joinGame} error={game.error} />
               </>
             )}
           </Stack>
