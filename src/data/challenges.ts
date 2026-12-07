@@ -26,6 +26,10 @@ const raw: Record<Category, string[]> = {
     "Glide from Starsnatch Cliff to the ground without landing",
     "Climb to the roof of the Cathedral in Mondstadt",
     "Swim across Cider Lake without running out of stamina",
+    "Open a Luxurious Chest",
+    "Lead a Seelie back to its court",
+    "Complete a Time Trial Challenge",
+    "Reach the top of the Great Sacred Sakura",
   ],
   Gather: [
     "Pick 10 Sweet Flowers",
@@ -51,6 +55,11 @@ const raw: Record<Category, string[]> = {
     "Collect a Moonfall Silver",
     "Collect a Dendrobium",
     "Collect a local specialty from 3 different nations",
+    "Pick a Glaze Lily",
+    "Pick a Silk Flower",
+    "Pick a Sumeru Rose",
+    "Pick a Lumidouce Bell",
+    "Mine Crystal Marrow",
   ],
   Combat: [
     "Defeat a Mitachurl",
@@ -75,6 +84,11 @@ const raw: Record<Category, string[]> = {
     "Kill any local legend",
     "Defeat a Hypostasis without using any Elemental Bursts",
     "Stun a Ruin Guard by shooting its weak spot with a bow",
+    "Defeat a Geovishap",
+    "Defeat a Whopperflower",
+    "Defeat an Eremite",
+    "Defeat a Nobushi",
+    "Defeat 3 different types of Slime",
   ],
   Reactions: [
     "Trigger Swirl",
@@ -93,6 +107,10 @@ const raw: Record<Category, string[]> = {
     "Trigger 3 different reactions on one enemy within 10 seconds",
     "Freeze an enemy and Shatter it with a Claymore",
     "Swirl two different elements in the same fight",
+    "Trigger Hyperbloom",
+    "Trigger Burgeon",
+    "Trigger Aggravate",
+    "Trigger Spread",
   ],
   Daily: [
     "Cook a dish",
@@ -109,6 +127,10 @@ const raw: Record<Category, string[]> = {
     "Sacrifice a character in front of the Wangsheng Funeral Parlor",
     "Cook a character's special dish",
     "Take a Photo Mode picture with an enemy in the frame",
+    "Complete a Daily Commission",
+    "Claim a Ley Line Outcrop reward",
+    "Send a character on an Expedition",
+    "Buy something from a shop with Mora",
   ],
 }
 
