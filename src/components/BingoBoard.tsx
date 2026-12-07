@@ -58,7 +58,9 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line' }: Props)
             <ButtonBase
               key={`${cell.id}-${i}`}
               aria-pressed={marked}
-              onClick={() => onToggle(i)}
+              aria-disabled={free || undefined}
+              title={free ? 'Free space: always checked' : undefined}
+              onClick={() => !free && onToggle(i)}
               focusRipple
               sx={(t) => ({
                 position: 'relative',
@@ -75,7 +77,8 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line' }: Props)
                 overflow: 'hidden',
                 textAlign: 'center',
                 transition: 'transform .15s',
-                '&:hover': { transform: 'translateY(-2px)' },
+                cursor: free ? 'default' : 'pointer',
+                '&:hover': { transform: free ? 'none' : 'translateY(-2px)' },
                 '@media (prefers-reduced-motion: reduce)': { transition: 'none', '&:hover': { transform: 'none' } },
                 '&::before': { content: '""', position: 'absolute', inset: '0 0 auto', height: 5, bgcolor: color },
               })}

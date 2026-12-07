@@ -223,7 +223,8 @@ export default function App() {
   }
 
   function toggle(i: number) {
-    setCard((c) => ({ ...c, marked: c.marked.map((m, j) => (j === i ? !m : m)) }))
+    // The free space always stays checked.
+    setCard((c) => (c.cells[i]?.id === 'free' ? c : { ...c, marked: c.marked.map((m, j) => (j === i ? !m : m)) }))
   }
 
   function clearMarks() {

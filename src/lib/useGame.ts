@@ -163,8 +163,9 @@ export function useGame() {
 
   function toggle(i: number) {
     const s = session.current
-    if (!s || !card || !me) return
-    const marked = myMarks.map((m, j) => (j === i ? !m : m))
+    if (!s || !card || !me || card.cells[i]?.id === 'free') return
+    // The free space always stays checked, even on marks saved before this rule.
+    const marked = myMarks.map((m, j) => (j === i ? !m : m || card.cells[j].id === 'free'))
     const hasBingo = hasWon(card.size, marked, card.win)
     const firstBingoAt = hasBingo ? (me.firstBingoAt ?? Date.now()) : null
     const next = { name: me.name, marked, round: card.round, firstBingoAt, joinedAt: me.joinedAt }
