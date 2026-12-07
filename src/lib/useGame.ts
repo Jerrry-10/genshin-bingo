@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { hasWon } from './card'
+import { resolveLockout } from './lockout'
 import { MAX_PLAYERS, openRoom, type GameCard, type LinkStatus, type RemotePlayer, type RoomSession } from './live'
 import { load, save } from './storage'
 
@@ -16,6 +17,7 @@ export interface Player extends RemotePlayer {
 export type GameStatus = 'idle' | LinkStatus | 'missing'
 
 const freeMarks = (c: GameCard) => c.cells.map((cell) => cell.id === 'free')
+const noTimes = (c: GameCard) => c.cells.map(() => null)
 const byJoin = (a: RemotePlayer, b: RemotePlayer) => a.joinedAt - b.joinedAt || a.id.localeCompare(b.id)
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -89,6 +91,7 @@ export function useGame() {
       await s.writeMe({
         name,
         marked: keep ? me.marked : freeMarks(current),
+        markedAt: keep && me.markedAt?.length === current.cells.length ? me.markedAt : noTimes(current),
         round: current.round,
         firstBingoAt: keep ? me.firstBingoAt : null,
         joinedAt: me?.joinedAt ?? Date.now(),
@@ -147,31 +150,60 @@ export function useGame() {
 
   const sorted = [...players].sort(byJoin).slice(0, MAX_PLAYERS)
   // Players who haven't marked anything since a new card was dealt start the round blank.
-  const roundPlayers: Player[] = card
+  const rawPlayers: Player[] = card
     ? sorted.map((p, i) => {
         const fresh = p.round === card.round && p.marked.length === card.cells.length
         return {
-          ...(fresh ? p : { ...p, marked: freeMarks(card), firstBingoAt: null, round: card.round }),
+          ...(fresh ? p : { ...p, marked: freeMarks(card), markedAt: noTimes(card), firstBingoAt: null, round: card.round }),
           color: SEAT_COLORS[i % SEAT_COLORS.length],
           isMe: p.id === myId,
         }
       })
     : []
+  // Lockout: each square belongs to whoever claimed it first, and only counts for them.
+  const lockout = card?.lockout ? resolveLockout(card.size, freeMarks(card), rawPlayers, card.win) : null
+  const roundPlayers: Player[] = lockout
+    ? rawPlayers.map((p) => ({ ...p, marked: lockout.marks[p.id], firstBingoAt: lockout.wonAt[p.id] }))
+    : rawPlayers
   const me = roundPlayers.find((p) => p.isMe)
+  const rawMe = rawPlayers.find((p) => p.isMe)
   const myMarks = card ? (me?.marked ?? freeMarks(card)) : []
+  const owners = lockout?.owners ?? null
   const winner = roundPlayers.filter((p) => p.firstBingoAt !== null).sort((a, b) => (a.firstBingoAt ?? 0) - (b.firstBingoAt ?? 0))[0]
 
-  function toggle(i: number) {
+  /** Saves this player's marks. Under lockout, squares someone else claimed first are dropped. */
+  function writeMarks(marked: boolean[], markedAt: (number | null)[]) {
     const s = session.current
-    if (!s || !card || !me || card.cells[i]?.id === 'free') return
-    // The free space always stays checked, even on marks saved before this rule.
-    const marked = myMarks.map((m, j) => (j === i ? !m : m || card.cells[j].id === 'free'))
+    if (!s || !card || !me) return
     const hasBingo = hasWon(card.size, marked, card.win)
-    const firstBingoAt = hasBingo ? (me.firstBingoAt ?? Date.now()) : null
-    const next = { name: me.name, marked, round: card.round, firstBingoAt, joinedAt: me.joinedAt }
+    const firstBingoAt = hasBingo ? (rawMe?.firstBingoAt ?? Date.now()) : null
+    const next = { name: me.name, marked, markedAt, round: card.round, firstBingoAt, joinedAt: me.joinedAt }
     setPlayers((list) => list.map((p) => (p.id === me.id ? { ...p, ...next } : p)))
     s.writeMe(next).catch((e: { message?: string }) => setError(e?.message ?? 'Could not save your mark.'))
   }
+
+  function toggle(i: number) {
+    if (!card || !me || card.cells[i]?.id === 'free') return
+    // A square another player has claimed is locked.
+    if (owners && owners[i] && owners[i] !== me.id) return
+    const now = Date.now()
+    const times = me.markedAt?.length === card.cells.length ? me.markedAt : noTimes(card)
+    // The free space always stays checked, even on marks saved before this rule.
+    const marked = myMarks.map((m, j) => (j === i ? !m : m || card.cells[j].id === 'free'))
+    const markedAt = marked.map((m, j) => (!m || card.cells[j].id === 'free' ? null : j === i ? now : (times[j] ?? now)))
+    writeMarks(marked, markedAt)
+  }
+
+  // Lockout: if we tapped a square at the same moment as someone who got there first, let it go,
+  // so it doesn't silently become ours later if they unmark it.
+  const lostSquares = owners && rawMe ? rawMe.marked.some((m, i) => m && owners[i] !== null && owners[i] !== rawMe.id) : false
+  useEffect(() => {
+    if (!lostSquares || !card || !me || status !== 'live') return
+    const times = me.markedAt?.length === card.cells.length ? me.markedAt : noTimes(card)
+    writeMarks(me.marked, me.marked.map((m, j) => (m && card.cells[j].id !== 'free' ? times[j] : null)))
+    // Only when a lost square shows up.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lostSquares, status])
 
   async function newRound(next: Omit<GameCard, 'round'>) {
     const s = session.current
@@ -200,6 +232,8 @@ export function useGame() {
     card,
     players: roundPlayers,
     myMarks,
+    /** Under lockout, who owns each square (player id or null). Null when lockout is off. */
+    owners,
     winnerId: winner?.id ?? null,
     create: (code: string, name: string, newCard: Omit<GameCard, 'round'>) => enter(code, name, newCard),
     join: (code: string, name: string) => enter(code, name),

@@ -11,6 +11,13 @@ export interface Rival {
   marked: boolean[]
 }
 
+/** Who claimed a square in a lockout game. */
+export interface Claim {
+  label: string
+  color: string
+  isMe: boolean
+}
+
 interface Props {
   card: Card
   onToggle: (index: number) => void
@@ -18,18 +25,28 @@ interface Props {
   rivals?: Rival[]
   /** The win condition, which changes what the status chip counts. */
   win?: WinMode
+  /** Lockout games: who claimed each square. Squares claimed by others are locked. */
+  claims?: (Claim | null)[]
+  /** Overrides the board's own win check (lockout's "most squares" depends on everyone's board). */
+  won?: boolean
 }
 
-export function BingoBoard({ card, onToggle, rivals = [], win = 'line' }: Props) {
+export function BingoBoard({ card, onToggle, rivals = [], win = 'line', claims, won: wonProp }: Props) {
+  const lockout = Boolean(claims)
+  const mostSquares = lockout && win === 'blackout'
   const lines = completedLines(card.size, card.marked)
-  const inLine = new Set(lines.flat())
+  // In full-card mode a single line isn't a bingo, so lines aren't highlighted.
+  const inLine = new Set(win === 'line' ? lines.flat() : [])
   const done = card.marked.filter(Boolean).length
   const total = card.cells.length
-  const won = win === 'blackout' ? done === total : lines.length > 0
-  const label =
-    win === 'blackout'
+  const mine = card.marked.filter((m, i) => m && card.cells[i].id !== 'free').length
+  const won = wonProp ?? (win === 'blackout' ? done === total : lines.length > 0)
+  const label = mostSquares
+    ? won ? 'Most squares!' : `${mine} claimed`
+    : win === 'blackout'
       ? won ? 'Full card!' : `${total - done} to go`
       : lines.length === 0 ? 'No bingo yet' : lines.length === 1 ? 'Bingo!' : `${lines.length} bingos!`
+  const goal = mostSquares ? 'Claim the most squares' : win === 'blackout' ? 'Fill the whole card' : 'Get 1 bingo'
 
   return (
     <Paper component="section" aria-label="Bingo card" sx={{ p: { xs: 1, sm: 2 }, borderRadius: '20px', boxShadow: '0 18px 40px -20px rgb(10 30 60 / .45)' }}>
@@ -38,7 +55,7 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line' }: Props)
           Card <Box component="strong" sx={{ color: 'text.primary', letterSpacing: '.06em', fontSize: 16 }}>{card.code}</Box>
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          {done} of {total} done · {win === 'blackout' ? 'Fill the whole card' : 'Get 1 bingo'}
+          {done} of {total} done · {goal}{lockout && ' · Lockout'}
         </Typography>
         <Box sx={{ flex: 1 }} />
         <Chip
@@ -54,14 +71,19 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line' }: Props)
           const marked = card.marked[i]
           const free = cell.id === 'free'
           const color = CATEGORY_COLORS[cell.category]
+          const claim = claims?.[i] ?? null
+          const locked = Boolean(claim && !claim.isMe)
+          const filled = marked || locked
+          const fill = claim ? claim.color : free ? 'primary.main' : marked ? 'secondary.main' : null
           return (
             <ButtonBase
               key={`${cell.id}-${i}`}
               aria-pressed={marked}
-              aria-disabled={free || undefined}
-              title={free ? 'Free space: always checked' : undefined}
-              onClick={() => !free && onToggle(i)}
-              focusRipple
+              aria-disabled={free || locked || undefined}
+              aria-label={locked ? `${cell.text}. Claimed by ${claim?.label}` : undefined}
+              title={free ? 'Free space: always checked' : locked ? `Claimed by ${claim?.label}` : undefined}
+              onClick={() => !free && !locked && onToggle(i)}
+              focusRipple={!locked}
               sx={(t) => ({
                 position: 'relative',
                 flexDirection: 'column',
@@ -70,22 +92,23 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line' }: Props)
                 p: { xs: '8px 3px 4px', sm: 1.25 },
                 borderRadius: { xs: '9px', sm: '14px' },
                 border: '2px solid',
-                borderColor: inLine.has(i) ? 'warning.main' : marked ? 'secondary.main' : 'divider',
+                borderColor: inLine.has(i) ? 'warning.main' : fill && !free ? fill : 'divider',
                 boxShadow: inLine.has(i) ? `inset 0 0 0 2px ${t.palette.warning.main}` : 'none',
-                bgcolor: free ? 'primary.main' : marked ? 'secondary.main' : alpha(t.palette.primary.main, t.palette.mode === 'dark' ? 0.08 : 0.06),
-                color: free || marked ? '#fff' : 'text.primary',
+                bgcolor: fill ?? alpha(t.palette.primary.main, t.palette.mode === 'dark' ? 0.08 : 0.06),
+                color: free || filled ? '#fff' : 'text.primary',
+                cursor: locked ? 'not-allowed' : free ? 'default' : 'pointer',
+                opacity: locked ? 0.85 : 1,
                 overflow: 'hidden',
                 textAlign: 'center',
                 transition: 'transform .15s',
-                cursor: free ? 'default' : 'pointer',
-                '&:hover': { transform: free ? 'none' : 'translateY(-2px)' },
+                '&:hover': { transform: free || locked ? 'none' : 'translateY(-2px)' },
                 '@media (prefers-reduced-motion: reduce)': { transition: 'none', '&:hover': { transform: 'none' } },
                 '&::before': { content: '""', position: 'absolute', inset: '0 0 auto', height: 5, bgcolor: color },
               })}
             >
               <Typography
                 component="span"
-                sx={{ display: { xs: 'none', sm: 'block' }, fontSize: 11, fontWeight: 700, color: marked || free ? 'rgb(255 255 255 / .85)' : color }}
+                sx={{ display: { xs: 'none', sm: 'block' }, fontSize: 11, fontWeight: 700, color: filled || free ? 'rgb(255 255 255 / .85)' : color }}
               >
                 {cell.custom ? 'Yours' : cell.category}
               </Typography>
@@ -95,7 +118,22 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line' }: Props)
               >
                 {cell.text}
               </Typography>
-              {rivals.some((r) => r.marked[i]) && !free && (
+              {lockout && free && (
+                <Typography component="span" noWrap sx={{ position: 'absolute', left: 5, bottom: 2, fontSize: { xs: 9, sm: 11 }, fontWeight: 700, opacity: 0.9 }}>
+                  Everyone
+                </Typography>
+              )}
+              {claim && !free && (
+                <Typography
+                  component="span"
+                  noWrap
+                  sx={{ position: 'absolute', left: 5, bottom: 2, maxWidth: 'calc(100% - 28px)', fontSize: { xs: 9, sm: 11 }, fontWeight: 700, opacity: 0.9 }}
+                >
+                  {locked ? '🔒 ' : ''}
+                  {claim.label}
+                </Typography>
+              )}
+              {!lockout && rivals.some((r) => r.marked[i]) && !free && (
                 <Stack direction="row" spacing={0.25} sx={{ position: 'absolute', left: 5, bottom: 4 }}>
                   {rivals
                     .filter((r) => r.marked[i])
