@@ -70,7 +70,7 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line', claims, 
         {card.cells.map((cell, i) => {
           const marked = card.marked[i]
           const free = cell.id === 'free'
-          const color = CATEGORY_COLORS[cell.category]
+          const color = CATEGORY_COLORS[cell.category] ?? CATEGORY_COLORS.Explore // older saved cards may hold Reactions cells
           const claim = claims?.[i] ?? null
           const locked = Boolean(claim && !claim.isMe)
           const filled = marked || locked

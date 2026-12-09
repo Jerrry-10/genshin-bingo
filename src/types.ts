@@ -1,9 +1,9 @@
-export type Category = 'Explore' | 'Gather' | 'Combat' | 'Reactions' | 'Daily'
+export type Category = 'Explore' | 'Gather' | 'Combat' | 'Daily'
 
 /** How a card is won: one full line, or every square marked (blackout). */
 export type WinMode = 'line' | 'blackout'
 
-export const CATEGORIES: Category[] = ['Explore', 'Gather', 'Combat', 'Reactions', 'Daily']
+export const CATEGORIES: Category[] = ['Explore', 'Gather', 'Combat', 'Daily']
 
 export interface Challenge {
   id: string
