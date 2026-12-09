@@ -5,7 +5,6 @@ export const CATEGORY_COLORS = {
   Explore: '#2bb39a',
   Gather: '#6aa83f',
   Combat: '#e0603a',
-  Reactions: '#9a62d8',
   Daily: '#d39a1c',
 } as const
 

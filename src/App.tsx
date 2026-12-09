@@ -59,7 +59,10 @@ function poolFor(includeCustom: boolean, custom: Challenge[], builtIns: Challeng
 }
 
 export default function App() {
-  const [custom, setCustom] = useState<Challenge[]>(() => load('gb.custom', []))
+  // Challenges saved under a category that no longer exists (such as the old Reactions) move to Explore.
+  const [custom, setCustom] = useState<Challenge[]>(() =>
+    load<Challenge[]>('gb.custom', []).map((c) => ((CATEGORIES as string[]).includes(c.category) ? c : { ...c, category: 'Explore' })),
+  )
   const [settings, setSettings] = useState<Settings>(() => ({ ...DEFAULT_SETTINGS, ...load<Partial<Settings>>('gb.settings', {}) }))
   const [edits, setEdits] = useState<Edits>(() => load('gb.builtinEdits', {}))
   const [hidden, setHidden] = useState<string[]>(() => load('gb.hidden', []))
