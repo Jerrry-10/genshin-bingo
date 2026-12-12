@@ -6,7 +6,8 @@ import { ThemeProvider } from '@mui/material/styles'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BingoBoard, type Claim, type Rival } from './components/BingoBoard'
 import { GamePanel, Lobby } from './components/GamePanel'
-import { useGame } from './lib/useGame'
+import { useGame, type Player } from './lib/useGame'
+import { PLAYER_COLORS, teamName } from './lib/teams'
 import { ChallengeManager, type BuiltInChallenge } from './components/ChallengeManager'
 import { DEFAULT_CHALLENGES } from './data/challenges'
 import { dealCard, hasCenter, winCount } from './lib/card'
@@ -30,6 +31,10 @@ interface Settings {
 const DEFAULT_SETTINGS: Settings = { size: 5, freeCenter: true, includeCustom: true, win: 'line', lockout: false }
 
 /** What a player achieved, for the win announcement. */
+/** What to call a side in messages: "You", "Your team", a team's name, or a player's username. */
+const sideLabel = (p: Player, me: Player | undefined) =>
+  p.team ? (me && p.side === me.side ? 'Your team' : teamName(p.team)) : p.isMe ? 'You' : p.name
+
 const winNoteFor = (win: WinMode, count: number, who: string, lockout = false) =>
   win === 'blackout'
     ? lockout ? `${who} claimed the most squares!` : `${who} filled the whole card!`
@@ -141,7 +146,10 @@ export default function App() {
     // Under lockout, "most squares" is won when nobody can catch up, which no single board shows.
     const countFor = (p: (typeof game.players)[number]) =>
       lockout && win === 'blackout' ? (p.firstBingoAt !== null ? 1 : 0) : winCount(size, p.marked, win)
-    const now = game.players.map((p) => ({ p, key: `${round}:${p.id}`, count: countFor(p) }))
+    // Teammates share one board, so each side is celebrated once.
+    const me = game.players.find((p) => p.isMe)
+    const sides = game.players.filter((p, i, all) => all.findIndex((q) => q.side === p.side) === i)
+    const now = sides.map((p) => ({ p, key: `${round}:${p.side}`, count: countFor(p) }))
     const seen = celebrated.current
     if (seen.room !== room) {
       celebrated.current = { room, wins: new Map(now.map((w) => [w.key, w.count])) }
@@ -150,35 +158,56 @@ export default function App() {
     const fresh = now.filter((w) => w.count > (seen.wins.get(w.key) ?? 0))
     now.forEach((w) => seen.wins.set(w.key, w.count))
     if (!fresh.length) return
-    fireConfetti(fresh.map((w) => w.p.color))
-    setWinNote(fresh.map((w) => winNoteFor(win, w.count, w.p.isMe ? 'You' : w.p.name, lockout)).join(' '))
+    fireConfetti(game.players.filter((p) => fresh.some((w) => w.p.side === p.side)).map((p) => p.color))
+    setWinNote(fresh.map((w) => winNoteFor(win, w.count, sideLabel(w.p, me), lockout)).join(' '))
   }, [playing, room, game.card, game.status, game.players])
 
   const shown: Card | null = playing
     ? game.card && { code: game.card.code, size: game.card.size, freeCenter: game.card.freeCenter, includeCustom: false, cells: game.card.cells, marked: game.myMarks }
     : card
+  const myPlayer = game.players.find((p) => p.isMe)
+  // Other players' progress shows as dots: everyone not on my side, by their own marks.
   const rivals: Rival[] = playing
     ? game.players
-        .filter((p) => !p.isMe)
-        .map((p) => ({ id: p.id, label: p.name, color: p.color, marked: p.marked }))
+        .filter((p) => p.side !== myPlayer?.side)
+        .map((p) => ({ id: p.id, label: p.team ? `${p.name} (${teamName(p.team)})` : p.name, color: p.color, marked: p.ownMarked }))
     : []
   const activeLockout = playing && Boolean(game.card?.lockout)
-  // Under lockout, who claimed each square, for the board to show and lock.
-  const claims: (Claim | null)[] | undefined = game.owners
-    ? game.owners.map((id) => {
-        const p = id ? game.players.find((x) => x.id === id) : undefined
-        return p ? { label: p.isMe ? 'You' : p.name, color: p.color, isMe: p.isMe } : null
-      })
-    : undefined
+  const onTeam = Boolean(myPlayer?.team)
+  // Who claimed each square (lockout), or which teammate finished it (teams), for the board to show.
+  const claims: (Claim | null)[] | undefined =
+    playing && (activeLockout || onTeam)
+      ? game.claims.map((c) =>
+          c
+            ? {
+                label: c.player.isMe ? 'You' : c.player.team && !c.mine ? `${c.player.name} (${teamName(c.player.team)})` : c.player.name,
+                color: c.player.color,
+                isMe: c.mine,
+                byTeammate: c.mine && !c.player.isMe,
+              }
+            : null,
+        )
+      : undefined
+  const [myColor, setMyColor] = useState(() => load('gb.color', PLAYER_COLORS[0]))
+  const [myTeam, setMyTeam] = useState<number | null>(() => load<number | null>('gb.team', null))
+  useEffect(() => save('gb.color', myColor), [myColor])
+  useEffect(() => save('gb.team', myTeam), [myTeam])
+  const profile = () => ({ name: playerName.trim(), color: myColor, team: myTeam })
+  /** Changes colour or team, in the game when playing, and remembers it for the next game. */
+  function changeProfile(change: { color?: string; team?: number | null }) {
+    if (change.color !== undefined) setMyColor(change.color)
+    if (change.team !== undefined) setMyTeam(change.team)
+    if (playing) game.setProfile(change)
+  }
 
   async function startGame() {
     const code = newCode()
-    await game.create(code, playerName.trim(), { code: card.code, size: card.size, freeCenter: card.freeCenter, cells: card.cells, win: settings.win, lockout: settings.lockout })
+    await game.create(code, profile(), { code: card.code, size: card.size, freeCenter: card.freeCenter, cells: card.cells, win: settings.win, lockout: settings.lockout })
     clearInvite()
   }
 
   async function joinGame(code: string) {
-    await game.join(code, playerName.trim())
+    await game.join(code, profile())
     clearInvite()
   }
 
@@ -351,8 +380,9 @@ export default function App() {
             win={activeWin}
             onToggle={playing ? game.toggle : toggle}
             rivals={rivals}
-            claims={activeLockout ? claims : undefined}
-            won={activeLockout ? game.winnerId !== null && game.players.some((p) => p.isMe && p.id === game.winnerId) : undefined}
+            claims={claims}
+            lockout={activeLockout}
+            won={activeLockout ? game.winnerSide !== null && game.winnerSide === myPlayer?.side : undefined}
           />
         ) : (
           <Paper sx={{ p: 4, borderRadius: '20px', textAlign: 'center' }}>
@@ -372,7 +402,8 @@ export default function App() {
                 players={game.players}
                 win={activeWin}
                 lockout={activeLockout}
-                winnerId={game.winnerId}
+                winnerSide={game.winnerSide}
+                onProfile={changeProfile}
                 onNewRound={newRound}
                 onLeave={() => void game.leave()}
               />

@@ -11,11 +11,14 @@ export interface Rival {
   marked: boolean[]
 }
 
-/** Who claimed a square in a lockout game. */
+/** Who claimed a square (lockout), or which teammate finished it (teams). */
 export interface Claim {
   label: string
   color: string
+  /** Claimed by my side: me, or a teammate. */
   isMe: boolean
+  /** Finished by a teammate: it counts for me, but only they can unmark it. */
+  byTeammate?: boolean
 }
 
 interface Props {
@@ -25,14 +28,15 @@ interface Props {
   rivals?: Rival[]
   /** The win condition, which changes what the status chip counts. */
   win?: WinMode
-  /** Lockout games: who claimed each square. Squares claimed by others are locked. */
+  /** Who claimed each square. Squares claimed by other sides are locked. */
   claims?: (Claim | null)[]
+  /** Lockout game: squares belong to whoever finished them first. */
+  lockout?: boolean
   /** Overrides the board's own win check (lockout's "most squares" depends on everyone's board). */
   won?: boolean
 }
 
-export function BingoBoard({ card, onToggle, rivals = [], win = 'line', claims, won: wonProp }: Props) {
-  const lockout = Boolean(claims)
+export function BingoBoard({ card, onToggle, rivals = [], win = 'line', claims, lockout = false, won: wonProp }: Props) {
   const mostSquares = lockout && win === 'blackout'
   const lines = completedLines(card.size, card.marked)
   // In full-card mode a single line isn't a bingo, so lines aren't highlighted.
@@ -73,17 +77,21 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line', claims, 
           const color = CATEGORY_COLORS[cell.category] ?? CATEGORY_COLORS.Explore // older saved cards may hold Reactions cells
           const claim = claims?.[i] ?? null
           const locked = Boolean(claim && !claim.isMe)
+          const teammate = Boolean(claim?.byTeammate)
+          const blocked = locked || teammate
           const filled = marked || locked
           const fill = claim ? claim.color : free ? 'primary.main' : marked ? 'secondary.main' : null
           return (
             <ButtonBase
               key={`${cell.id}-${i}`}
               aria-pressed={marked}
-              aria-disabled={free || locked || undefined}
-              aria-label={locked ? `${cell.text}. Claimed by ${claim?.label}` : undefined}
-              title={free ? 'Free space: always checked' : locked ? `Claimed by ${claim?.label}` : undefined}
-              onClick={() => !free && !locked && onToggle(i)}
-              focusRipple={!locked}
+              aria-disabled={free || blocked || undefined}
+              aria-label={locked ? `${cell.text}. Claimed by ${claim?.label}` : teammate ? `${cell.text}. Finished by teammate ${claim?.label}` : undefined}
+              title={
+                free ? 'Free space: always checked' : locked ? `Claimed by ${claim?.label}` : teammate ? `Finished by your teammate ${claim?.label}` : undefined
+              }
+              onClick={() => !free && !blocked && onToggle(i)}
+              focusRipple={!blocked}
               sx={(t) => ({
                 position: 'relative',
                 flexDirection: 'column',
@@ -96,12 +104,12 @@ export function BingoBoard({ card, onToggle, rivals = [], win = 'line', claims, 
                 boxShadow: inLine.has(i) ? `inset 0 0 0 2px ${t.palette.warning.main}` : 'none',
                 bgcolor: fill ?? alpha(t.palette.primary.main, t.palette.mode === 'dark' ? 0.08 : 0.06),
                 color: free || filled ? '#fff' : 'text.primary',
-                cursor: locked ? 'not-allowed' : free ? 'default' : 'pointer',
+                cursor: locked ? 'not-allowed' : free || teammate ? 'default' : 'pointer',
                 opacity: locked ? 0.85 : 1,
                 overflow: 'hidden',
                 textAlign: 'center',
                 transition: 'transform .15s',
-                '&:hover': { transform: free || locked ? 'none' : 'translateY(-2px)' },
+                '&:hover': { transform: free || blocked ? 'none' : 'translateY(-2px)' },
                 '@media (prefers-reduced-motion: reduce)': { transition: 'none', '&:hover': { transform: 'none' } },
                 '&::before': { content: '""', position: 'absolute', inset: '0 0 auto', height: 5, bgcolor: color },
               })}

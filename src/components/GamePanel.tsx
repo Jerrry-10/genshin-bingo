@@ -1,11 +1,87 @@
-import { Alert, Avatar, Box, Button, Chip, Divider, LinearProgress, Stack, TextField, Tooltip, Typography } from '@mui/material'
+import {
+  Alert, Avatar, Box, Button, ButtonBase, Chip, Divider, LinearProgress, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+} from '@mui/material'
 import { useState } from 'react'
 import { completedLines } from '../lib/card'
 import { MAX_PLAYERS } from '../lib/live'
+import { PLAYER_COLORS, TEAM_COUNT, teamName } from '../lib/teams'
 import type { GameCard, GameStatus, Player } from '../lib/useGame'
 import type { WinMode } from '../types'
 
 const NAME_MAX = 20
+
+type ProfileChange = { color?: string; team?: number | null }
+
+interface PickerProps {
+  color: string
+  team: number | null
+  onChange: (change: ProfileChange) => void
+  /** Colours other players in the game already use, by colour. */
+  taken?: Map<string, string>
+}
+
+/** Pick a colour and a team (or play solo). */
+export function ProfilePicker({ color, team, onChange, taken = new Map() }: PickerProps) {
+  return (
+    <Stack spacing={1}>
+      <Box>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }} id="color-label">Your color</Typography>
+        <Stack direction="row" role="radiogroup" aria-labelledby="color-label" sx={{ flexWrap: 'wrap', gap: 0.75 }}>
+          {PLAYER_COLORS.map((c) => {
+            const by = taken.get(c)
+            const selected = c === color
+            return (
+              <Tooltip key={c} title={by ? `Taken by ${by}` : selected ? 'Your color' : 'Pick this color'} disableInteractive>
+                <span>
+                  <ButtonBase
+                    role="radio"
+                    aria-checked={selected}
+                    aria-label={by ? `Color taken by ${by}` : 'Color'}
+                    disabled={Boolean(by)}
+                    onClick={() => onChange({ color: c })}
+                    sx={{
+                      width: 28,
+                      height: 28,
+                      borderRadius: '50%',
+                      bgcolor: c,
+                      opacity: by ? 0.3 : 1,
+                      color: '#fff',
+                      fontSize: 15,
+                      fontWeight: 700,
+                      outline: selected ? '3px solid' : 'none',
+                      outlineColor: 'text.primary',
+                      outlineOffset: '2px',
+                    }}
+                  >
+                    {selected ? '✓' : by ? by.charAt(0).toUpperCase() : ''}
+                  </ButtonBase>
+                </span>
+              </Tooltip>
+            )
+          })}
+        </Stack>
+      </Box>
+      <Box>
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 0.5 }} id="team-label">Your team</Typography>
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          fullWidth
+          aria-labelledby="team-label"
+          value={team ?? 0}
+          onChange={(_, v: number | null) => v !== null && onChange({ team: v === 0 ? null : v })}
+        >
+          <ToggleButton value={0}>Solo</ToggleButton>
+          {Array.from({ length: TEAM_COUNT }, (_, i) => (
+            <ToggleButton key={i + 1} value={i + 1} aria-label={teamName(i + 1)}>
+              T{i + 1}
+            </ToggleButton>
+          ))}
+        </ToggleButtonGroup>
+      </Box>
+    </Stack>
+  )
+}
 
 interface LobbyProps {
   name: string
@@ -43,7 +119,8 @@ export function Lobby({ name, onName, invite, onCreate, onJoin, error: outerErro
     <Box>
       <Typography sx={{ fontWeight: 700 }}>Live bingo</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1.5 }}>
-        Play this card with up to {MAX_PLAYERS} players and watch everyone's progress live. No account needed.
+        Play this card with up to {MAX_PLAYERS} players and watch everyone's progress live. Pick your color and team once you're in. No
+        account needed.
       </Typography>
       <TextField
         size="small"
@@ -91,24 +168,26 @@ export function Lobby({ name, onName, invite, onCreate, onJoin, error: outerErro
   )
 }
 
-/** A small read-only copy of a player's board. */
-function MiniBoard({ card, player, win }: { card: GameCard; player: Player; win: WinMode }) {
-  const inLine = new Set(win === 'line' ? completedLines(card.size, player.marked).flat() : [])
+/** A small read-only copy of a side's board. A team's squares show in the colour of the teammate who finished them. */
+function MiniBoard({ card, players, win, label }: { card: GameCard; players: Player[]; win: WinMode; label: string }) {
+  const marked = players[0].marked
+  const inLine = new Set(win === 'line' ? completedLines(card.size, marked).flat() : [])
   const px = card.size === 5 ? 13 : card.size === 4 ? 16 : 21
+  const colorAt = (i: number) => (players.find((p) => p.ownMarked[i]) ?? players[0]).color
   return (
     <Box
       role="img"
-      aria-label={`${player.name}'s board`}
+      aria-label={`${label}'s board`}
       sx={{ display: 'grid', gridTemplateColumns: `repeat(${card.size}, ${px}px)`, gap: '2px', flexShrink: 0 }}
     >
       {card.cells.map((cell, i) => (
-        <Tooltip key={i} title={`${cell.text}${player.marked[i] ? ' ✓' : ''}`} disableInteractive>
+        <Tooltip key={i} title={`${cell.text}${marked[i] ? ' ✓' : ''}`} disableInteractive>
           <Box
             sx={{
               width: px,
               height: px,
               borderRadius: '3px',
-              bgcolor: player.marked[i] ? player.color : 'action.hover',
+              bgcolor: marked[i] ? colorAt(i) : 'action.hover',
               outline: inLine.has(i) ? '2px solid' : 'none',
               outlineColor: 'warning.main',
               outlineOffset: '-1px',
@@ -129,16 +208,29 @@ interface GameProps {
   win: WinMode
   /** Squares belong to whoever finished them first. */
   lockout?: boolean
-  winnerId: string | null
+  /** The side (team or player) that won first. */
+  winnerSide: string | null
+  onProfile: (change: ProfileChange) => void
   onNewRound: () => Promise<void>
   onLeave: () => void
 }
 
 /** Shown while in a game: the code to share, everyone's live boards, and round controls. */
-export function GamePanel({ room, status, error, card, players, win, lockout = false, winnerId, onNewRound, onLeave }: GameProps) {
+export function GamePanel({ room, status, error, card, players, win, lockout = false, winnerSide, onProfile, onNewRound, onLeave }: GameProps) {
   const [copied, setCopied] = useState('')
   const [busy, setBusy] = useState(false)
-  const sorted = [...players].sort((a, b) => (a.isMe ? -1 : b.isMe ? 1 : 0))
+  const me = players.find((p) => p.isMe)
+  // Group players by side: my side first, then teams in order, then solo players as they joined.
+  const sides: Player[][] = []
+  for (const p of players) {
+    const group = sides.find((g) => g[0].side === p.side)
+    if (group) group.push(p)
+    else sides.push([p])
+  }
+  for (const g of sides) g.sort((a, b) => (a.isMe ? -1 : b.isMe ? 1 : 0))
+  const rank = (g: Player[]) => (g[0].side === me?.side ? 0 : g[0].team ? g[0].team : TEAM_COUNT + 1)
+  sides.sort((a, b) => rank(a) - rank(b))
+  const taken = new Map(players.filter((p) => !p.isMe).map((p) => [p.color, p.name]))
   const link = `${location.origin}${location.pathname}?game=${room}`
 
   async function copy(what: 'code' | 'link') {
@@ -165,6 +257,8 @@ export function GamePanel({ room, status, error, card, players, win, lockout = f
         </Typography>
       </Box>
 
+      {me && <ProfilePicker color={me.color} team={me.team} onChange={onProfile} taken={taken} />}
+
       {status === 'connecting' && <LinearProgress aria-label="Connecting to the game" />}
       {status === 'reconnecting' && <Alert severity="warning">Reconnecting… Marks may be out of date.</Alert>}
       {status === 'missing' && <Alert severity="error">This game doesn't exist any more. Leave and start a new one.</Alert>}
@@ -180,29 +274,53 @@ export function GamePanel({ room, status, error, card, players, win, lockout = f
             {lockout && ' · Lockout on: first to finish a square claims it'}
           </Typography>
           <Stack spacing={1.25} divider={<Divider flexItem />}>
-            {sorted.map((p) => {
-              const done = p.marked.filter(Boolean).length
-              const claimed = p.marked.filter((m, i) => m && card.cells[i].id !== 'free').length
-              const lines = completedLines(card.size, p.marked).length
+            {sides.map((group) => {
+              const lead = group[0]
+              const mine = lead.side === me?.side
+              const done = lead.marked.filter(Boolean).length
+              const claimed = lead.marked.filter((m, i) => m && card.cells[i].id !== 'free').length
+              const lines = completedLines(card.size, lead.marked).length
+              const progress = `${lockout ? `${claimed} claimed` : `${done} of ${card.cells.length}`}${win === 'line' ? ` · ${lines} ${lines === 1 ? 'bingo' : 'bingos'}` : ''}`
+              const chip =
+                winnerSide === lead.side ? (
+                  <Chip size="small" color="warning" label={win === 'blackout' ? (lockout ? 'Most squares' : 'First full card') : 'First bingo'} />
+                ) : null
+              const label = lead.team ? teamName(lead.team) : lead.name
               return (
-                <Stack key={p.id} spacing={0.75}>
-                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                    <Avatar sx={{ width: 28, height: 28, fontSize: 14, fontWeight: 700, bgcolor: p.color, opacity: p.online || p.isMe ? 1 : 0.45 }}>
-                      {p.name.trim().charAt(0).toUpperCase() || '?'}
-                    </Avatar>
-                    <Box sx={{ flex: 1, minWidth: 0 }}>
-                      <Typography noWrap sx={{ fontWeight: 600, lineHeight: 1.2 }}>
-                        {p.name}
-                        {p.isMe && ' (you)'}
-                      </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {lockout ? `${claimed} claimed` : `${done} of ${card.cells.length}`} {win === 'line' && ` · ${lines} ${lines === 1 ? 'bingo' : 'bingos'}`}
-                        {!p.online && !p.isMe && ' · away'}
-                      </Typography>
-                    </Box>
-                    {winnerId === p.id && <Chip size="small" color="warning" label={win === 'blackout' ? (lockout ? 'Most squares' : 'First full card') : 'First bingo'} />}
-                  </Stack>
-                  {!p.isMe && <MiniBoard card={card} player={p} win={win} />}
+                <Stack key={lead.side} spacing={0.75}>
+                  {lead.team && (
+                    <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography sx={{ fontWeight: 700, lineHeight: 1.2 }}>
+                          {teamName(lead.team)}
+                          {mine && ' (your team)'}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">{progress}</Typography>
+                      </Box>
+                      {chip}
+                    </Stack>
+                  )}
+                  {group.map((p) => (
+                    <Stack key={p.id} direction="row" spacing={1} sx={{ alignItems: 'center', pl: lead.team ? 1 : 0 }}>
+                      <Avatar sx={{ width: 28, height: 28, fontSize: 14, fontWeight: 700, bgcolor: p.color, opacity: p.online || p.isMe ? 1 : 0.45 }}>
+                        {p.name.trim().charAt(0).toUpperCase() || '?'}
+                      </Avatar>
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        <Typography noWrap sx={{ fontWeight: 600, lineHeight: 1.2 }}>
+                          {p.name}
+                          {p.isMe && ' (you)'}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {lead.team
+                            ? `${p.ownMarked.filter((m, i) => m && card.cells[i].id !== 'free').length} finished`
+                            : progress}
+                          {!p.online && !p.isMe && ' · away'}
+                        </Typography>
+                      </Box>
+                      {!lead.team && chip}
+                    </Stack>
+                  ))}
+                  {!mine && <MiniBoard card={card} players={group} win={win} label={label} />}
                 </Stack>
               )
             })}
