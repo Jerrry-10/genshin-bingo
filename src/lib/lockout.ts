@@ -14,7 +14,7 @@ export interface Claimant {
 }
 
 export interface LockoutResult {
-  /** The id of the player who owns each square, or null. The free space has no owner. */
+  /** The id of the side (player or team) that owns each square, or null. The free space has no owner. */
   owners: (string | null)[]
   /** Each player's squares after lockout: the ones they own, plus the free space. */
   marks: Record<string, boolean[]>

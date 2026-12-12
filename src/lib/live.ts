@@ -6,8 +6,9 @@
 import type { Challenge, WinMode } from '../types'
 import { connect as connectClaude } from './cloud'
 import { load, save } from './storage'
+import { validColor, validTeam } from './teams'
 
-export const MAX_PLAYERS = 4
+export const MAX_PLAYERS = 8
 
 export interface GameCard {
   code: string
@@ -31,6 +32,10 @@ export interface PlayerState {
   /** When this player first met the card's win condition this round. */
   firstBingoAt: number | null
   joinedAt: number
+  /** The player's chosen colour (#rrggbb). Missing on older clients: a seat colour is used. */
+  color?: string
+  /** The team the player is on (1 to 4), or null to play alone. */
+  team?: number | null
 }
 
 export interface RemotePlayer extends PlayerState {
@@ -74,6 +79,8 @@ export function parsePlayer(id: string, v: Record<string, unknown> | undefined, 
     round: typeof v.round === 'number' ? v.round : 0,
     firstBingoAt: typeof v.firstBingoAt === 'number' ? v.firstBingoAt : null,
     joinedAt: typeof v.joinedAt === 'number' ? v.joinedAt : 0,
+    color: validColor(v.color) ? v.color.toLowerCase() : undefined,
+    team: validTeam(v.team) ? v.team : null,
   }
 }
 
