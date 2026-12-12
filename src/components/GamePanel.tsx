@@ -86,9 +86,6 @@ export function ProfilePicker({ color, team, onChange, taken = new Map() }: Pick
 interface LobbyProps {
   name: string
   onName: (name: string) => void
-  color: string
-  team: number | null
-  onProfile: (change: ProfileChange) => void
   /** A game code from a shared link, filled in for the player. */
   invite: string
   onCreate: () => Promise<void>
@@ -97,7 +94,7 @@ interface LobbyProps {
 }
 
 /** Shown in the options rail while playing solo: pick a username, then start or join a live game. */
-export function Lobby({ name, onName, color, team, onProfile, invite, onCreate, onJoin, error: outerError }: LobbyProps) {
+export function Lobby({ name, onName, invite, onCreate, onJoin, error: outerError }: LobbyProps) {
   const [code, setCode] = useState(invite)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -122,8 +119,8 @@ export function Lobby({ name, onName, color, team, onProfile, invite, onCreate, 
     <Box>
       <Typography sx={{ fontWeight: 700 }}>Live bingo</Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1.5 }}>
-        Play this card with up to {MAX_PLAYERS} players and watch everyone's progress live. Join a team to share squares with
-        teammates. No account needed.
+        Play this card with up to {MAX_PLAYERS} players and watch everyone's progress live. Pick your color and team once you're in. No
+        account needed.
       </Typography>
       <TextField
         size="small"
@@ -134,9 +131,6 @@ export function Lobby({ name, onName, color, team, onProfile, invite, onCreate, 
         slotProps={{ htmlInput: { maxLength: NAME_MAX, autoComplete: 'nickname' } }}
         sx={{ mb: 1.5 }}
       />
-      <Box sx={{ mb: 1.5 }}>
-        <ProfilePicker color={color} team={team} onChange={onProfile} />
-      </Box>
       <Stack
         direction="row"
         spacing={1}

@@ -507,7 +507,7 @@ export default function App() {
 
             <Button variant="outlined" onClick={clearMarks}>Clear my marks</Button>
                 <Divider />
-                <Lobby name={playerName} onName={setPlayerName} color={myColor} team={myTeam} onProfile={changeProfile} invite={invite} onCreate={startGame} onJoin={joinGame} error={game.error} />
+                <Lobby name={playerName} onName={setPlayerName} invite={invite} onCreate={startGame} onJoin={joinGame} error={game.error} />
               </>
             )}
           </Stack>
